@@ -1,9 +1,9 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import { eq } from 'drizzle-orm'
+import { and, eq, ne } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import { jeanCarnivalTicketOrders } from '@/lib/db/schema'
 
-export type PaymentVerification = 'success' | 'failed' | 'pending'
+export type PaymentVerification = 'success' | 'failed' | 'pending' | 'refunded'
 
 type PaystackVerifyResponse = {
   status?: boolean
@@ -51,6 +51,7 @@ export async function verifyPaystackTransaction(reference: string): Promise<Paym
       .limit(1)
 
     if (!order) return 'failed'
+    if (order.status === 'refunded') return 'refunded'
     if (order.status === 'paid') return 'success'
 
     const response = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`, {
@@ -68,23 +69,31 @@ export async function verifyPaystackTransaction(reference: string): Promise<Paym
     const currencyMatches = payment.currency === order.currency
     if (payment.status === 'success' && amountMatches && currencyMatches) {
       const transactionId = Number(payment.id)
-      await db
+      const [updated] = await db
         .update(jeanCarnivalTicketOrders)
         .set({
           status: 'paid',
           paidAt: new Date(),
           ...(Number.isSafeInteger(transactionId) ? { paystackTransactionId: transactionId } : {}),
         })
-        .where(eq(jeanCarnivalTicketOrders.reference, reference))
-      return 'success'
+        .where(and(
+          eq(jeanCarnivalTicketOrders.reference, reference),
+          ne(jeanCarnivalTicketOrders.status, 'refunded'),
+        ))
+        .returning({ status: jeanCarnivalTicketOrders.status })
+      return updated ? 'success' : 'refunded'
     }
 
     if (payment.status === 'failed' || payment.status === 'abandoned' || !amountMatches || !currencyMatches) {
-      await db
+      const [updated] = await db
         .update(jeanCarnivalTicketOrders)
         .set({ status: 'failed' })
-        .where(eq(jeanCarnivalTicketOrders.reference, reference))
-      return 'failed'
+        .where(and(
+          eq(jeanCarnivalTicketOrders.reference, reference),
+          ne(jeanCarnivalTicketOrders.status, 'refunded'),
+        ))
+        .returning({ status: jeanCarnivalTicketOrders.status })
+      return updated ? 'failed' : 'refunded'
     }
 
     return 'pending'

@@ -39,6 +39,13 @@ export const jeanCarnivalTicketOrders = pgTable('jean_carnival_ticket_orders', {
   authorizationUrl: text('authorization_url'),
 })
 
+export const ticketPaymentLookupRateLimits = pgTable('ticket_payment_lookup_rate_limits', {
+  keyHash: char('key_hash', { length: 64 }).primaryKey(),
+  windowStartedAt: timestamp('window_started_at', { withTimezone: true }).notNull(),
+  attemptCount: integer('attempt_count').notNull().default(0),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
 export const siteContent = pgTable('site_content', {
   key: text('key').primaryKey(),
   value: text('value').notNull().default(''),
