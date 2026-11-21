@@ -250,6 +250,9 @@ body { font-family: var(--font-body), Arial, sans-serif; }
 .issued-ticket-heading .eyebrow { margin: 0; font-size: 8px; }
 .issued-ticket-number { color: #756c65; font-size: 9px; font-weight: 700; letter-spacing: .1em; white-space: nowrap; }
 .issued-ticket h3 { margin: 14px 0; font: 700 27px/.95 var(--font-display), Impact, sans-serif; text-transform: uppercase; }
+.issued-ticket-code { display: grid; gap: 6px; margin: 0 0 14px; padding: 11px 12px; border: 1px dashed #c8beb0; background: #f6f0e5; }
+.issued-ticket-code span { color: #756c65; font-size: 8px; font-weight: 700; letter-spacing: .14em; }
+.issued-ticket-code strong { font: 700 clamp(17px, 2.2vw, 23px)/1.1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .08em; overflow-wrap: anywhere; }
 .issued-ticket-body { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .issued-ticket-details { display: grid; gap: 6px; }
 .issued-ticket-details span { margin-top: 4px; color: #756c65; font-size: 8px; font-weight: 700; letter-spacing: .12em; }

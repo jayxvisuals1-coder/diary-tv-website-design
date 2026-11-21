@@ -1,5 +1,8 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import * as QRCode from 'qrcode'
+import { asc, eq } from 'drizzle-orm'
+import { db } from '@/lib/db'
+import { tickets, ticketCategories } from '@/lib/db/schema'
 import { getSiteOrigin } from '@/lib/paystack'
 import { ticketOptions } from '@/lib/ticketing'
 
@@ -9,6 +12,7 @@ export type IssuedTicket = {
   ticketType: string
   admission: string
   referenceSuffix: string
+  ticketCode?: string
   qrCode: string
 }
 
@@ -32,9 +36,41 @@ export function verifyTicketSignature(reference: string, ticketNumber: number, s
   return received.length === expected.length && timingSafeEqual(received, expected)
 }
 
-export async function createIssuedTickets(reference: string, ticketType: string, quantity: number): Promise<IssuedTicket[]> {
+export async function createIssuedTickets(orderId: string, reference: string, ticketType: string, quantity: number): Promise<IssuedTicket[]> {
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10) return []
+
+  const storedTickets = await db
+    .select({
+      ticketCode: tickets.ticketCode,
+      ticketType: ticketCategories.name,
+      holderName: tickets.holderName,
+    })
+    .from(tickets)
+    .innerJoin(ticketCategories, eq(ticketCategories.id, tickets.ticketCategoryId))
+    .where(eq(tickets.orderId, orderId))
+    .orderBy(asc(tickets.issuedAt), asc(tickets.id))
+
+  if (storedTickets.length > 0) {
+    return Promise.all(storedTickets.map(async (ticket, index) => ({
+      number: index + 1,
+      total: storedTickets.length,
+      ticketType: ticket.ticketType,
+      admission: ticket.ticketType.toLowerCase() === 'table reservation'
+        ? ticket.holderName ?? 'Table guest'
+        : '1 guest',
+      referenceSuffix: reference.slice(-8),
+      ticketCode: ticket.ticketCode,
+      qrCode: await QRCode.toDataURL(ticket.ticketCode, {
+        errorCorrectionLevel: 'H',
+        margin: 1,
+        width: 240,
+        color: { dark: '#160e0b', light: '#ffffff' },
+      }),
+    })))
+  }
+
   const option = ticketOptions.find((ticket) => ticket.id.replaceAll('-', '_') === ticketType)
-  if (!option || !Number.isInteger(quantity) || quantity < 1 || quantity > 10) return []
+  if (!option) return []
 
   return Promise.all(Array.from({ length: quantity }, async (_, index) => {
     const number = index + 1

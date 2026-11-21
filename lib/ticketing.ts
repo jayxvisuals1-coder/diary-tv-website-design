@@ -1,3 +1,12 @@
+import { randomInt } from 'node:crypto'
+
+const ticketCodeAlphabet = 'JC-23456789ABCDEFGHJKMNPQRSTUVWXYZ'
+
+export function createTicketCode() {
+  const body = Array.from({ length: 8 }, () => ticketCodeAlphabet.charAt(randomInt(ticketCodeAlphabet.length))).join('')
+  return `DTV-${body.slice(0, 4)}-${body.slice(4)}`
+}
+
 export const ticketOptions = [
   {
     id: 'early-bird',

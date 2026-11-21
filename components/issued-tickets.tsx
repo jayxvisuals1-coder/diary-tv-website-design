@@ -13,6 +13,12 @@ function TicketCard({ ticket }: { ticket: IssuedTicket }) {
         <span className="issued-ticket-number">TICKET {ticket.number} / {ticket.total}</span>
       </div>
       <h3>{ticket.ticketType}</h3>
+      {ticket.ticketCode && (
+        <div className="issued-ticket-code">
+          <span>TICKET CODE</span>
+          <strong>{ticket.ticketCode}</strong>
+        </div>
+      )}
       <div className="issued-ticket-body">
         <div className="issued-ticket-details">
           <span>ORDER</span>

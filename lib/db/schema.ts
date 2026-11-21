@@ -39,6 +39,33 @@ export const jeanCarnivalTicketOrders = pgTable('jean_carnival_ticket_orders', {
   authorizationUrl: text('authorization_url'),
 })
 
+export const events = pgTable('events', {
+  id: uuid('id').primaryKey(),
+  slug: text('slug').notNull(),
+})
+
+export const ticketCategories = pgTable('ticket_categories', {
+  id: uuid('id').primaryKey(),
+  eventId: uuid('event_id').notNull(),
+  name: text('name').notNull(),
+  quantityAvailable: integer('quantity_available').notNull(),
+  quantitySold: integer('quantity_sold').notNull(),
+})
+
+export const tickets = pgTable('tickets', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  ticketCategoryId: uuid('ticket_category_id').notNull(),
+  orderId: uuid('order_id').notNull(),
+  ticketCode: text('ticket_code').notNull().unique(),
+  status: text('status').notNull().default('valid'),
+  holderName: text('holder_name'),
+  holderEmail: text('holder_email'),
+  issuedAt: timestamp('issued_at', { withTimezone: true }).notNull().defaultNow(),
+  checkedInAt: timestamp('checked_in_at', { withTimezone: true }),
+  checkedInBy: text('checked_in_by'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
 export const ticketPaymentLookupRateLimits = pgTable('ticket_payment_lookup_rate_limits', {
   keyHash: char('key_hash', { length: 64 }).primaryKey(),
   windowStartedAt: timestamp('window_started_at', { withTimezone: true }).notNull(),

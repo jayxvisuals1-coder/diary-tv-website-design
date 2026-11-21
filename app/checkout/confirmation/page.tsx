@@ -18,6 +18,7 @@ export default async function CheckoutConfirmationPage({
   const { reference, status: callbackStatus } = await searchParams
   const safeReference = reference && /^JC-[a-f\d]{32}$/i.test(reference) ? reference : ''
   let order: {
+    id: string
     reference: string
     status: string
     ticketType: string
@@ -29,6 +30,7 @@ export default async function CheckoutConfirmationPage({
     try {
       ;[order] = await db
         .select({
+          id: jeanCarnivalTicketOrders.id,
           reference: jeanCarnivalTicketOrders.reference,
           status: jeanCarnivalTicketOrders.status,
           ticketType: jeanCarnivalTicketOrders.ticketType,
@@ -77,7 +79,7 @@ export default async function CheckoutConfirmationPage({
   let issuedTickets: IssuedTicket[] = []
   if (status === 'success' && order) {
     try {
-      issuedTickets = await createIssuedTickets(order.reference, order.ticketType, order.quantity)
+      issuedTickets = await createIssuedTickets(order.id, order.reference, order.ticketType, order.quantity)
     } catch {
       issuedTickets = []
     }
