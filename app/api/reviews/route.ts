@@ -1,7 +1,9 @@
 import { desc, eq } from 'drizzle-orm'
 import { NextResponse } from 'next/server'
+import { checkRateLimit } from '@/lib/rate-limit'
 import { db } from '@/lib/db'
 import { jeanCarnivalReviews } from '@/lib/db/schema'
+import { readJsonBody } from '@/lib/request-body'
 
 export const runtime = 'nodejs'
 
@@ -28,8 +30,31 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const body: unknown = await request.json()
-    if (!body || typeof body !== 'object') {
+    const rateLimit = await checkRateLimit(request, {
+      scope: 'review-submit',
+      limit: 5,
+      windowMs: 60 * 60 * 1000,
+    })
+    if (!rateLimit.allowed) {
+      return NextResponse.json({ error: 'Too many reviews submitted. Please try again later.' }, {
+        status: 429,
+        headers: { 'Cache-Control': 'no-store', 'Retry-After': String(rateLimit.retryAfterSeconds) },
+      })
+    }
+
+    if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
+      return NextResponse.json({ error: 'Please send a JSON review.' }, { status: 415 })
+    }
+
+    const parsedBody = await readJsonBody(request, 4096)
+    if (!parsedBody.ok) {
+      return NextResponse.json({ error: 'Please check your review and try again.' }, {
+        status: parsedBody.reason === 'too-large' ? 413 : 400,
+      })
+    }
+
+    const body = parsedBody.value
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
       return NextResponse.json({ error: 'Please check your review and try again.' }, { status: 400 })
     }
 

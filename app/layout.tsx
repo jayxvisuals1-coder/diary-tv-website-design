@@ -1,5 +1,6 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
+import { headers } from 'next/headers'
 import { Footer, Header } from '@/components/site'
 import './globals.css'
 
@@ -35,11 +36,13 @@ export const viewport: Viewport = {
   themeColor: '#160e0b',
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
 }>) {
+  await headers()
+
   return (
     <html lang="en">
       <body className="antialiased">

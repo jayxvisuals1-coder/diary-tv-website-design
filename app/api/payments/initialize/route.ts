@@ -3,6 +3,8 @@ import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { jeanCarnivalTicketOrders } from '@/lib/db/schema'
 import { getSiteOrigin } from '@/lib/paystack'
+import { checkRateLimit } from '@/lib/rate-limit'
+import { readJsonBody } from '@/lib/request-body'
 import { getTicketOption } from '@/lib/ticketing'
 
 export const runtime = 'nodejs'
@@ -72,8 +74,31 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body: unknown = await request.json()
-    if (!body || typeof body !== 'object') {
+    const rateLimit = await checkRateLimit(request, {
+      scope: 'checkout-initialize',
+      limit: 20,
+      windowMs: 15 * 60 * 1000,
+    })
+    if (!rateLimit.allowed) {
+      return NextResponse.json({ error: 'Too many checkout attempts. Please wait before trying again.' }, {
+        status: 429,
+        headers: { 'Cache-Control': 'no-store', 'Retry-After': String(rateLimit.retryAfterSeconds) },
+      })
+    }
+
+    if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
+      return NextResponse.json({ error: 'Please send checkout details as JSON.' }, { status: 415 })
+    }
+
+    const parsedBody = await readJsonBody(request, 4096)
+    if (!parsedBody.ok) {
+      return NextResponse.json({ error: 'Please check your details and try again.' }, {
+        status: parsedBody.reason === 'too-large' ? 413 : 400,
+      })
+    }
+
+    const body = parsedBody.value
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
       return NextResponse.json({ error: 'Please check your details and try again.' }, { status: 400 })
     }
 
