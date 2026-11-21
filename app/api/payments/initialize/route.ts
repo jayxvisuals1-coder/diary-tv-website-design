@@ -7,9 +7,58 @@ import { getTicketOption } from '@/lib/ticketing'
 
 export const runtime = 'nodejs'
 
+function isV0PreviewOrigin(origin: string) {
+  try {
+    const url = new URL(origin)
+    return url.protocol === 'https:' && /^diary-tv-website-design-[a-z0-9-]+\.v0\.build$/i.test(url.hostname)
+  } catch {
+    return false
+  }
+}
+
 function isSameOrigin(request: Request) {
   const origin = request.headers.get('origin')
-  return !origin || origin === new URL(request.url).origin
+  if (!origin) return true
+
+  const trustedOrigins = new Set([new URL(request.url).origin])
+  const forwardedHost = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim()
+  const forwardedProtocol = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim()
+
+  if (forwardedHost && (forwardedProtocol === 'http' || forwardedProtocol === 'https')) {
+    try {
+      trustedOrigins.add(new URL(`${forwardedProtocol}://${forwardedHost}`).origin)
+    } catch {
+      // Ignore malformed proxy headers and continue checking configured origins.
+    }
+  }
+
+  const configuredOrigins = [
+    getSiteOrigin(),
+    process.env.V0_RUNTIME_URL,
+    process.env.V0_DEV_APP_URL,
+    process.env.V0_BUILD_URL,
+    process.env.V0_SANDBOX_URL,
+    process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : undefined,
+  ]
+
+  for (const configuredOrigin of configuredOrigins) {
+    if (!configuredOrigin) continue
+
+    try {
+      trustedOrigins.add(new URL(configuredOrigin).origin)
+    } catch {
+      continue
+    }
+  }
+
+  try {
+    return trustedOrigins.has(new URL(origin).origin) || isV0PreviewOrigin(origin)
+  } catch {
+    return false
+  }
 }
 
 export async function POST(request: Request) {
@@ -53,6 +102,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Refresh the checkout and try again.' }, { status: 400 })
     }
 
+    const storedTicketType = ticketType === 'early-bird' ? 'early_bird' : ticketType
     const amountKobo = ticket.priceNaira * quantity * 100
     if (!Number.isSafeInteger(amountKobo) || amountKobo <= 0) {
       return NextResponse.json({ error: 'The ticket total is invalid.' }, { status: 400 })
@@ -68,7 +118,7 @@ export async function POST(request: Request) {
     if (order && (
       order.email !== email ||
       order.fullName !== fullName ||
-      order.ticketType !== ticketType ||
+      order.ticketType !== storedTicketType ||
       order.quantity !== quantity ||
       order.amountKobo !== amountKobo
     )) {
@@ -83,7 +133,7 @@ export async function POST(request: Request) {
           fullName,
           email,
           phone: phone || null,
-          ticketType,
+          ticketType: storedTicketType,
           quantity,
           amountKobo,
           currency: 'NGN',

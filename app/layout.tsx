@@ -5,11 +5,11 @@ import './globals.css'
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://diarytv.ng'),
-  title: { default: 'DIARY TV — Your World. Your Stories. Your Diary.', template: '%s | DIARY TV' },
-  description: 'Discover events, entertainment, stories and experiences worth sharing with DIARY TV, a Nigerian digital media and events platform.',
+  title: { default: 'DIARY TV — Campus WhatsApp TV for Lafia', template: '%s | DIARY TV' },
+  description: 'DIARY TV is a campus WhatsApp TV sharing student stories, campus news, entertainment and events in Lafia, Nigeria.',
   applicationName: 'DIARY TV',
-  openGraph: { type: 'website', locale: 'en_NG', siteName: 'DIARY TV', title: 'DIARY TV — Your World. Your Stories. Your Diary.', description: 'Discover events, entertainment, stories and experiences worth sharing.' },
-  twitter: { card: 'summary_large_image', title: 'DIARY TV — Your World. Your Stories. Your Diary.', description: 'Discover events, entertainment, stories and experiences worth sharing.' },
+  openGraph: { type: 'website', locale: 'en_NG', siteName: 'DIARY TV', title: 'DIARY TV — Campus WhatsApp TV for Lafia', description: 'Student stories, campus news, entertainment and events from Lafia, Nigeria.' },
+  twitter: { card: 'summary_large_image', title: 'DIARY TV — Campus WhatsApp TV for Lafia', description: 'Student stories, campus news, entertainment and events from Lafia, Nigeria.' },
   generator: 'Next.js',
   icons: {
     icon: [

@@ -6,12 +6,6 @@ export const ticketOptions = [
     description: 'Admits one person.',
   },
   {
-    id: 'gate',
-    label: 'At the Gate',
-    priceNaira: 5000,
-    description: 'Admits one person.',
-  },
-  {
     id: 'table',
     label: 'Table Reservation',
     priceNaira: 50000,
