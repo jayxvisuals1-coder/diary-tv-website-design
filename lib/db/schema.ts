@@ -1,0 +1,40 @@
+import {
+  bigint,
+  char,
+  integer,
+  pgTable,
+  smallint,
+  text,
+  timestamp,
+  uuid,
+  varchar,
+} from 'drizzle-orm/pg-core'
+
+export const jeanCarnivalReviews = pgTable('jean_carnival_reviews', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: text('userId').notNull().default('guest'),
+  displayName: varchar('display_name', { length: 100 }).notNull(),
+  rating: smallint('rating').notNull(),
+  reviewText: text('review_text').notNull(),
+  status: varchar('status', { length: 20 }).notNull().default('pending'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  moderatedAt: timestamp('moderated_at', { withTimezone: true }),
+})
+
+export const jeanCarnivalTicketOrders = pgTable('jean_carnival_ticket_orders', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: text('userId').notNull().default('guest'),
+  reference: varchar('reference', { length: 120 }).notNull().unique(),
+  fullName: varchar('full_name', { length: 120 }).notNull(),
+  email: varchar('email', { length: 254 }).notNull(),
+  phone: varchar('phone', { length: 32 }),
+  ticketType: varchar('ticket_type', { length: 32 }).notNull(),
+  quantity: smallint('quantity').notNull(),
+  amountKobo: integer('amount_kobo').notNull(),
+  currency: char('currency', { length: 3 }).notNull().default('NGN'),
+  status: varchar('status', { length: 24 }).notNull().default('pending'),
+  paystackTransactionId: bigint('paystack_transaction_id', { mode: 'number' }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  paidAt: timestamp('paid_at', { withTimezone: true }),
+  authorizationUrl: text('authorization_url'),
+})
