@@ -34,7 +34,7 @@ button { cursor: pointer; }
 .menu-toggle, .nav-mobile-cta { display: none; }
 .hero { min-height: 640px; height: min(760px, calc(100svh - 76px)); background: #160e0b; color: #faf6ee; position: relative; overflow: hidden; }
 .hero-image, .hero-shade, .page-hero-image, .page-hero-shade, .detail-hero-shade { position: absolute; inset: 0; }
-.hero-image { background: url('/images/diary-tv-hero.png') center 48% / cover; opacity: .73; transform: scale(1.01); animation: hero-reveal 1.2s ease-out both; }
+.hero-image { background: url('https://hebbkx1anhila5yf.public.blob.vercel-storage.com/20261121_235016-evscvzIvtT2tgIrPxHCHvfhqLeXJJW.png') center 38% / cover; opacity: .73; transform: scale(1.01); animation: hero-reveal 1.2s ease-out both; }
 .hero-shade { background: linear-gradient(90deg, rgba(33,19,45,.94) 0%, rgba(33,19,45,.72) 43%, rgba(33,19,45,.12) 100%), linear-gradient(0deg, rgba(33,19,45,.48), transparent 35%); }
 .hero-content { position: relative; z-index: 1; height: 100%; padding: 100px 11% 34px; display: flex; flex-direction: column; align-items: flex-start; }
 .hero-kicker { display: flex; align-items: center; gap: 10px; font-size: 9px; letter-spacing: .18em; font-weight: 700; }
