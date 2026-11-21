@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, LockKeyhole } from 'lucide-react'
 import { getPublicAdvertisingPackages } from '@/lib/api'
 import { CTA } from '@/components/site'
 

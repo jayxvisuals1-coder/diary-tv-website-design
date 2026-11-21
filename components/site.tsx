@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
-import { ArrowDownRight, ArrowRight, Menu, X, Instagram, Youtube, CalendarDays, MapPin, Clock3 } from 'lucide-react'
+import { ArrowDownRight, ArrowRight, Menu, X, CalendarDays, MapPin } from 'lucide-react'
 import type { EventItem } from '@/lib/content'
 
 const links = [
@@ -11,7 +11,7 @@ const links = [
 
 export function Header() {
   const [open, setOpen] = useState(false)
-  return <header className="site-header"><Link className="wordmark" href="/" aria-label="Diary TV home"><span className="wordmark-mark">D<span>.</span></span><span className="wordmark-name">DIARY<span>TV</span></span></Link><nav className={open ? 'nav-links nav-open' : 'nav-links'} aria-label="Main navigation">{links.map((link) => <Link key={link.href} href={link.href} onClick={() => setOpen(false)}>{link.label}</Link>)}<a className="nav-mobile-cta" href="https://wa.me/2349063433516" target="_blank" rel="noreferrer">Join our community <ArrowRight size={15}/></a></nav><a className="header-cta" href="https://wa.me/2349063433516" target="_blank" rel="noreferrer">Join our community <ArrowRight size={15}/></a><button className="menu-toggle" aria-label={open ? 'Close navigation' : 'Open navigation'} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? <X/> : <Menu/>}</button></header>
+  return <header className="site-header"><Link className="wordmark" href="/" aria-label="Diary TV home"><span className="wordmark-mark">D<span>.</span></span><span className="wordmark-name">DIARY<span>TV</span></span></Link><nav className={open ? 'nav-links nav-open' : 'nav-links'} aria-label="Main navigation">{links.map((link) => <Link key={link.href} href={link.href} onClick={() => setOpen(false)}>{link.label}</Link>)}<a className="nav-mobile-cta" href="https://wa.me/2349063433516" target="_blank" rel="noreferrer">Chat on WhatsApp <ArrowRight size={15}/></a></nav><a className="header-cta" href="https://wa.me/2349063433516" target="_blank" rel="noreferrer">Chat on WhatsApp <ArrowRight size={15}/></a><button className="menu-toggle" aria-label={open ? 'Close navigation' : 'Open navigation'} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? <X/> : <Menu/>}</button></header>
 }
 
 export function Footer() {

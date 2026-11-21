@@ -1,3 +1,5 @@
+export const whatsappCommunityUrl = process.env.NEXT_PUBLIC_DIARY_TV_WHATSAPP_CHANNEL_URL ?? ''
+
 export type EventItem = {
   slug: string
   title: string
