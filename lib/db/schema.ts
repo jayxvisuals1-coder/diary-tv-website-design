@@ -38,3 +38,10 @@ export const jeanCarnivalTicketOrders = pgTable('jean_carnival_ticket_orders', {
   paidAt: timestamp('paid_at', { withTimezone: true }),
   authorizationUrl: text('authorization_url'),
 })
+
+export const siteContent = pgTable('site_content', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull().default(''),
+  label: text('label').notNull(),
+  page: text('page').notNull(),
+})
