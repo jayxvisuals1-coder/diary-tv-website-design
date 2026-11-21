@@ -20,7 +20,7 @@ button { cursor: pointer; }
 .eyebrow { display: block; font-size: 10px; font-weight: 700; letter-spacing: .16em; line-height: 1.5; text-transform: uppercase; }
 .site-header { height: 76px; padding: 0 6.2%; display: flex; align-items: center; justify-content: space-between; background: #faf6ee; position: relative; z-index: 20; }
 .wordmark { display: inline-flex; align-items: center; flex: none; }
-.wordmark-logo { display: block; width: 205px; height: 70px; object-fit: cover; object-position: center 56%; }
+.wordmark-logo { display: block; width: 205px; height: 70px; background: #fff; object-fit: cover; object-position: center 56%; }
 .wordmark-mark { font-size: 34px; line-height: .8; font-weight: 900; letter-spacing: -.1em; }
 .wordmark-mark span, .community-mark span { color: #f03637; }
 .wordmark-name { font-size: 12px; font-weight: 900; letter-spacing: .12em; }
