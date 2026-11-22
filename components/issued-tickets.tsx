@@ -86,7 +86,12 @@ export function IssuedTickets({ tickets, showReminder = true }: { tickets: Issue
             <span className="eyebrow">SAVE THESE FOR THE GATE</span>
             <h2 id="issued-tickets-heading">Your tickets</h2>
           </div>
-          <Link href="/track" className="text-link">Track my payment <ArrowRight size={15} aria-hidden="true" /></Link>
+          <div className="issued-ticket-section-actions">
+            <button className="button button-dark" type="button" onClick={downloadTickets}>
+              <Download size={16} aria-hidden="true" /> Download tickets
+            </button>
+            <Link href="/track" className="text-link">Track my payment <ArrowRight size={15} aria-hidden="true" /></Link>
+          </div>
         </div>
         <div className="issued-ticket-list">
           {tickets.map((ticket) => <TicketCard key={ticket.number} ticket={ticket} />)}

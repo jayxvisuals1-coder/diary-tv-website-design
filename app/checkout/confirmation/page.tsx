@@ -6,6 +6,7 @@ import { OrderReference } from '@/components/order-reference'
 import { db } from '@/lib/db'
 import { jeanCarnivalTicketOrders } from '@/lib/db/schema'
 import { createIssuedTickets, type IssuedTicket } from '@/lib/ticket-qr'
+import { verifyPaystackTransaction } from '@/lib/paystack'
 
 export const dynamic = 'force-dynamic'
 
@@ -46,6 +47,27 @@ export default async function CheckoutConfirmationPage({
     }
   }
 
+  if (safeReference && order?.status === 'pending') {
+    await verifyPaystackTransaction(safeReference)
+
+    try {
+      ;[order] = await db
+        .select({
+          id: jeanCarnivalTicketOrders.id,
+          reference: jeanCarnivalTicketOrders.reference,
+          status: jeanCarnivalTicketOrders.status,
+          ticketType: jeanCarnivalTicketOrders.ticketType,
+          quantity: jeanCarnivalTicketOrders.quantity,
+          createdAt: jeanCarnivalTicketOrders.createdAt,
+        })
+        .from(jeanCarnivalTicketOrders)
+        .where(eq(jeanCarnivalTicketOrders.reference, safeReference))
+        .limit(1)
+    } catch {
+      order = undefined
+    }
+  }
+
   const status: ConfirmationStatus = order?.status === 'paid'
     ? 'success'
     : order?.status === 'refunded' || callbackStatus === 'refunded'
@@ -57,8 +79,8 @@ export default async function CheckoutConfirmationPage({
   const details = {
     success: {
       icon: <CircleCheck size={27} aria-hidden="true" />,
-      title: 'You’re on the list.',
-      copy: 'Your payment has been verified. Keep your tickets available for the gate.',
+      title: 'Payment confirmed!',
+      copy: 'Your payment is verified. Your tickets and gate QR codes are ready below.',
     },
     failed: {
       icon: <CircleX size={27} aria-hidden="true" />,

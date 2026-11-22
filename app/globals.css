@@ -267,6 +267,7 @@ body { font-family: var(--font-body), Arial, sans-serif; }
 .issued-ticket-section { width: 100%; max-width: 1040px; margin: 34px 0 0; padding: 28px; background: #e6f0c6; text-align: left; }
 .issued-ticket-section-heading { align-items: center; }
 .issued-ticket-section-heading .text-link { flex: none; }
+.issued-ticket-section-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; }
 .issued-ticket-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .issued-ticket { min-width: 0; padding: 20px; border: 1px solid #d8d0c2; background: var(--paper); color: var(--ink); text-align: left; break-inside: avoid; }
 .issued-ticket-heading { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
@@ -302,6 +303,7 @@ body { font-family: var(--font-body), Arial, sans-serif; }
   .track-payment-result { padding: 19px; }
   .issued-ticket-section { padding: 19px; }
   .issued-ticket-section-heading { align-items: flex-start; flex-direction: column; }
+  .issued-ticket-section-actions { width: 100%; justify-content: flex-start; }
   .issued-ticket-body { flex-direction: column; align-items: stretch; }
   .issued-ticket-body img { align-self: center; }
   .ticket-dialog-content { padding: 22px 16px; }
@@ -317,7 +319,7 @@ body { font-family: var(--font-body), Arial, sans-serif; }
   #issued-tickets .issued-ticket { border-color: #160e0b !important; background: #fff !important; }
   #issued-tickets .issued-ticket-body img { width: 160px !important; height: 160px !important; }
   #issued-tickets .text-link { display: none !important; }
-  .ticket-issued-dialog, .checkout-followup { display: none !important; }
+  .ticket-issued-dialog, .checkout-followup, .issued-ticket-section-actions { display: none !important; }
 }
 @media (max-width: 900px) {
   .hero-content { padding-left: 7%; padding-right: 7%; }

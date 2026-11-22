@@ -75,107 +75,109 @@ export async function verifyPaystackTransaction(reference: string): Promise<Paym
     const currencyMatches = payment.currency === order.currency
     if (payment.status === 'success' && amountMatches && currencyMatches) {
       const transactionId = Number(payment.id)
-      const issued = await db.transaction(async (tx) => {
-        const [updated] = await tx
-          .update(jeanCarnivalTicketOrders)
-          .set({
-            status: 'paid',
-            paidAt: new Date(),
-            ...(Number.isSafeInteger(transactionId) ? { paystackTransactionId: transactionId } : {}),
-          })
-          .where(and(
-            eq(jeanCarnivalTicketOrders.reference, reference),
-            ne(jeanCarnivalTicketOrders.status, 'paid'),
-            ne(jeanCarnivalTicketOrders.status, 'refunded'),
-          ))
-          .returning({ id: jeanCarnivalTicketOrders.id })
+      const [updated] = await db
+        .update(jeanCarnivalTicketOrders)
+        .set({
+          status: 'paid',
+          paidAt: new Date(),
+          ...(Number.isSafeInteger(transactionId) ? { paystackTransactionId: transactionId } : {}),
+        })
+        .where(and(
+          eq(jeanCarnivalTicketOrders.reference, reference),
+          ne(jeanCarnivalTicketOrders.status, 'paid'),
+          ne(jeanCarnivalTicketOrders.status, 'refunded'),
+        ))
+        .returning({ id: jeanCarnivalTicketOrders.id })
 
-        if (!updated) return false
-
-        const option = ticketOptions.find((ticket) => ticket.id.replaceAll('-', '_') === order.ticketType)
-        const categoryName = option?.label ?? order.ticketType
-          .replaceAll(/[-_]+/g, ' ')
-          .replace(/\b\w/g, (character) => character.toUpperCase())
-        const isTableOrder = categoryName.toLowerCase() === 'table reservation'
-
-        const [category] = await tx
-          .select({ id: ticketCategories.id })
-          .from(ticketCategories)
-          .innerJoin(events, eq(events.id, ticketCategories.eventId))
-          .where(and(
-            eq(events.slug, 'jean-carnival'),
-            eq(ticketCategories.name, categoryName),
-          ))
+      if (!updated) {
+        const [currentOrder] = await db
+          .select({ status: jeanCarnivalTicketOrders.status })
+          .from(jeanCarnivalTicketOrders)
+          .where(eq(jeanCarnivalTicketOrders.reference, reference))
           .limit(1)
 
-        if (!category) throw new Error('The order ticket category does not exist for Jean Carnival.')
+        return currentOrder?.status === 'paid'
+          ? 'success'
+          : currentOrder?.status === 'refunded'
+            ? 'refunded'
+            : 'pending'
+      }
 
-        const [categorySale] = await tx
-          .update(ticketCategories)
-          .set({ quantitySold: sql`${ticketCategories.quantitySold} + ${order.quantity}` })
-          .where(and(
-            eq(ticketCategories.id, category.id),
-            sql`${ticketCategories.quantitySold} + ${order.quantity} <= ${ticketCategories.quantityAvailable}`,
-          ))
-          .returning({ id: ticketCategories.id })
+      try {
+        await db.transaction(async (tx) => {
+          const option = ticketOptions.find((ticket) => ticket.id.replaceAll('-', '_') === order.ticketType)
+          const categoryName = option?.label ?? order.ticketType
+            .replaceAll(/[-_]+/g, ' ')
+            .replace(/\b\w/g, (character) => character.toUpperCase())
+          const isTableOrder = categoryName.toLowerCase() === 'table reservation'
 
-        if (!categorySale) throw new Error('The ticket category has insufficient inventory.')
+          const [category] = await tx
+            .select({ id: ticketCategories.id })
+            .from(ticketCategories)
+            .innerJoin(events, eq(events.id, ticketCategories.eventId))
+            .where(and(
+              eq(events.slug, 'jean-carnival'),
+              eq(ticketCategories.name, categoryName),
+            ))
+            .limit(1)
 
-        const ticketCount = isTableOrder ? order.quantity * 4 : order.quantity
-        const issuedAt = Date.now()
-        for (let ticketIndex = 0; ticketIndex < ticketCount; ticketIndex += 1) {
-          let inserted = false
+          if (!category) throw new Error('The order ticket category does not exist for Jean Carnival.')
 
-          for (let attempt = 0; attempt < 32; attempt += 1) {
-            const ticketCode = createTicketCode()
-            const [existing] = await tx
-              .select({ id: tickets.id })
-              .from(tickets)
-              .where(eq(tickets.ticketCode, ticketCode))
-              .limit(1)
+          const [categorySale] = await tx
+            .update(ticketCategories)
+            .set({ quantitySold: sql`${ticketCategories.quantitySold} + ${order.quantity}` })
+            .where(and(
+              eq(ticketCategories.id, category.id),
+              sql`${ticketCategories.quantitySold} + ${order.quantity} <= ${ticketCategories.quantityAvailable}`,
+            ))
+            .returning({ id: ticketCategories.id })
 
-            if (existing) continue
+          if (!categorySale) throw new Error('The ticket category has insufficient inventory.')
 
-            const [created] = await tx
-              .insert(tickets)
-              .values({
-                ticketCategoryId: category.id,
-                orderId: updated.id,
-                ticketCode,
-                holderName: isTableOrder
-                  ? `Table guest ${(ticketIndex % 4) + 1} of 4`
-                  : order.fullName,
-                holderEmail: order.email,
-                issuedAt: new Date(issuedAt + ticketIndex),
-              })
-              .onConflictDoNothing({ target: tickets.ticketCode })
-              .returning({ id: tickets.id })
+          const ticketCount = isTableOrder ? order.quantity * 4 : order.quantity
+          const issuedAt = Date.now()
+          for (let ticketIndex = 0; ticketIndex < ticketCount; ticketIndex += 1) {
+            let inserted = false
 
-            if (created) {
-              inserted = true
-              break
+            for (let attempt = 0; attempt < 32; attempt += 1) {
+              const ticketCode = createTicketCode()
+              const [existing] = await tx
+                .select({ id: tickets.id })
+                .from(tickets)
+                .where(eq(tickets.ticketCode, ticketCode))
+                .limit(1)
+
+              if (existing) continue
+
+              const [created] = await tx
+                .insert(tickets)
+                .values({
+                  ticketCategoryId: category.id,
+                  orderId: updated.id,
+                  ticketCode,
+                  holderName: isTableOrder
+                    ? `Table guest ${(ticketIndex % 4) + 1} of 4`
+                    : order.fullName,
+                  holderEmail: order.email,
+                  issuedAt: new Date(issuedAt + ticketIndex),
+                })
+                .onConflictDoNothing({ target: tickets.ticketCode })
+                .returning({ id: tickets.id })
+
+              if (created) {
+                inserted = true
+                break
+              }
             }
+
+            if (!inserted) throw new Error('Could not create a unique ticket code.')
           }
+        })
+      } catch {
+        // A verified payment stays paid; the confirmation page can issue signed fallback QR codes.
+      }
 
-          if (!inserted) throw new Error('Could not create a unique ticket code.')
-        }
-
-        return true
-      })
-
-      if (issued) return 'success'
-
-      const [currentOrder] = await db
-        .select({ status: jeanCarnivalTicketOrders.status })
-        .from(jeanCarnivalTicketOrders)
-        .where(eq(jeanCarnivalTicketOrders.reference, reference))
-        .limit(1)
-
-      return currentOrder?.status === 'paid'
-        ? 'success'
-        : currentOrder?.status === 'refunded'
-          ? 'refunded'
-          : 'pending'
+      return 'success'
     }
 
     if (payment.status === 'failed' || payment.status === 'abandoned' || !amountMatches || !currencyMatches) {
