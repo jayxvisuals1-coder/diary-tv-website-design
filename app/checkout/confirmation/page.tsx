@@ -6,7 +6,7 @@ import { OrderReference } from '@/components/order-reference'
 import { db } from '@/lib/db'
 import { jeanCarnivalTicketOrders } from '@/lib/db/schema'
 import { createIssuedTickets, type IssuedTicket } from '@/lib/ticket-qr'
-import { verifyPaystackTransaction } from '@/lib/paystack'
+import { normalizeTicketPaymentReference, verifyPaystackTransaction } from '@/lib/paystack'
 
 export const dynamic = 'force-dynamic'
 
@@ -18,7 +18,7 @@ export default async function CheckoutConfirmationPage({
   searchParams: Promise<{ reference?: string; status?: string }>
 }) {
   const { reference, status: callbackStatus } = await searchParams
-  const safeReference = reference && /^JC-[a-f\d]{32}$/i.test(reference) ? reference.toUpperCase() : ''
+  const safeReference = reference ? normalizeTicketPaymentReference(reference) : ''
   let order: {
     id: string
     reference: string

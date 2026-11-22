@@ -6,6 +6,11 @@ import { createTicketCode, ticketOptions } from '@/lib/ticketing'
 
 export type PaymentVerification = 'success' | 'failed' | 'pending' | 'refunded'
 
+export function normalizeTicketPaymentReference(reference: string) {
+  const match = /^JC-([a-f\d]{32})$/i.exec(reference)
+  return match ? `JC-${match[1].toLowerCase()}` : ''
+}
+
 type PaystackVerifyResponse = {
   status?: boolean
   data?: {
@@ -37,6 +42,9 @@ export function isValidPaystackSignature(rawBody: string, signature: string | nu
 }
 
 export async function verifyPaystackTransaction(reference: string): Promise<PaymentVerification> {
+  const normalizedReference = normalizeTicketPaymentReference(reference)
+  if (!normalizedReference) return 'failed'
+  reference = normalizedReference
   const secret = process.env.PAYSTACK_SECRET_KEY
   if (!secret) return 'pending'
 
