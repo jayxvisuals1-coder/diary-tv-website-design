@@ -11,7 +11,7 @@ export type IssuedTicket = {
   total: number
   ticketType: string
   admission: string
-  referenceSuffix: string
+  paymentReference: string
   ticketCode?: string
   qrCode: string
 }
@@ -58,7 +58,7 @@ export async function createIssuedTickets(orderId: string, reference: string, ti
       admission: ticket.ticketType.toLowerCase() === 'table reservation'
         ? ticket.holderName ?? 'Table guest'
         : '1 guest',
-      referenceSuffix: reference.slice(-8),
+      paymentReference: reference,
       ticketCode: ticket.ticketCode,
       qrCode: await QRCode.toDataURL(ticket.ticketCode, {
         errorCorrectionLevel: 'H',
@@ -84,7 +84,7 @@ export async function createIssuedTickets(orderId: string, reference: string, ti
       total: quantity,
       ticketType: option.label,
       admission: option.id === 'table' ? '4 guests' : '1 guest',
-      referenceSuffix: reference.slice(-8),
+      paymentReference: reference,
       qrCode: await QRCode.toDataURL(verificationUrl.toString(), {
         errorCorrectionLevel: 'H',
         margin: 1,

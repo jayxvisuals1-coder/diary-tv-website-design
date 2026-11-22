@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useRef } from 'react'
 import { ArrowRight, Download } from 'lucide-react'
+import { OrderReference } from '@/components/order-reference'
 import type { IssuedTicket } from '@/lib/ticket-qr'
 
 function TicketCard({ ticket }: { ticket: IssuedTicket }) {
@@ -21,8 +22,7 @@ function TicketCard({ ticket }: { ticket: IssuedTicket }) {
       )}
       <div className="issued-ticket-body">
         <div className="issued-ticket-details">
-          <span>ORDER</span>
-          <strong>ENDING {ticket.referenceSuffix}</strong>
+          <OrderReference reference={ticket.paymentReference} compact />
           <span>ADMITS</span>
           <strong>{ticket.admission}</strong>
         </div>
@@ -33,13 +33,13 @@ function TicketCard({ ticket }: { ticket: IssuedTicket }) {
   )
 }
 
-export function IssuedTickets({ tickets }: { tickets: IssuedTicket[] }) {
+export function IssuedTickets({ tickets, showReminder = true }: { tickets: IssuedTicket[]; showReminder?: boolean }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
     const dialog = dialogRef.current
-    if (dialog && !dialog.open) dialog.showModal()
-  }, [])
+    if (showReminder && dialog && !dialog.open) dialog.showModal()
+  }, [showReminder])
 
   function closeReminder() {
     dialogRef.current?.close()
@@ -51,7 +51,7 @@ export function IssuedTickets({ tickets }: { tickets: IssuedTicket[] }) {
 
   return (
     <>
-      <dialog
+      {showReminder && <dialog
         className="ticket-issued-dialog"
         ref={dialogRef}
         aria-labelledby="ticket-reminder-title"
@@ -75,7 +75,7 @@ export function IssuedTickets({ tickets }: { tickets: IssuedTicket[] }) {
             <button className="button button-dark" type="button" onClick={closeReminder}>Got it</button>
           </div>
         </div>
-      </dialog>
+      </dialog>}
 
       <section className="issued-ticket-section" id="issued-tickets" aria-labelledby="issued-tickets-heading">
         <div className="issued-ticket-section-heading">

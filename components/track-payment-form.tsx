@@ -1,18 +1,26 @@
 'use client'
 
 import { FormEvent, useState } from 'react'
-import Link from 'next/link'
 import { ArrowRight, LoaderCircle } from 'lucide-react'
+import { IssuedTickets } from '@/components/issued-tickets'
+import { OrderReference } from '@/components/order-reference'
+import type { IssuedTicket } from '@/lib/ticket-qr'
+
+type PaymentStatus = 'pending' | 'paid' | 'failed' | 'refunded'
 
 type PaymentOrder = {
   reference: string
-  status: 'pending' | 'paid' | 'failed' | 'refunded'
+  status: PaymentStatus
   amountNaira: number
   date: string
   ticketType: string
   quantity: number
-  ticketsUrl: string | null
+  tickets: IssuedTicket[]
 }
+
+type TrackingResult =
+  | { mode: 'order'; order: PaymentOrder }
+  | { mode: 'phone-only'; statuses: PaymentStatus[] }
 
 const genericLookupMessage = 'We couldn’t find a matching payment. Check your details and try again.'
 const formatNaira = (amount: number) => new Intl.NumberFormat('en-NG', {
@@ -22,7 +30,7 @@ const formatNaira = (amount: number) => new Intl.NumberFormat('en-NG', {
 }).format(amount)
 
 export function TrackPaymentForm() {
-  const [order, setOrder] = useState<PaymentOrder | null>(null)
+  const [result, setResult] = useState<TrackingResult | null>(null)
   const [message, setMessage] = useState('')
   const [isRateLimited, setIsRateLimited] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -30,7 +38,7 @@ export function TrackPaymentForm() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const formData = new FormData(event.currentTarget)
-    setOrder(null)
+    setResult(null)
     setMessage('')
     setIsRateLimited(false)
     setIsSubmitting(true)
@@ -40,17 +48,23 @@ export function TrackPaymentForm() {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          reference: formData.get('reference'),
-          contact: formData.get('contact'),
+          phone: formData.get('phone'),
+          orderNumber: formData.get('orderNumber'),
+          paymentReference: formData.get('paymentReference'),
         }),
       })
-      const result = await response.json().catch(() => null)
+      const payload = await response.json().catch(() => null)
       if (!response.ok) {
-        setMessage(typeof result?.message === 'string' ? result.message : genericLookupMessage)
+        setMessage(typeof payload?.message === 'string' ? payload.message : genericLookupMessage)
         setIsRateLimited(response.status === 429)
         return
       }
-      setOrder(result.order as PaymentOrder)
+
+      if (payload?.result?.mode === 'order' || payload?.result?.mode === 'phone-only') {
+        setResult(payload.result as TrackingResult)
+      } else {
+        setMessage(genericLookupMessage)
+      }
     } catch {
       setMessage('Payment tracking is temporarily unavailable. Please try again shortly.')
     } finally {
@@ -62,35 +76,49 @@ export function TrackPaymentForm() {
     <div className="track-payment-content">
       <form className="track-payment-form" onSubmit={handleSubmit} aria-busy={isSubmitting}>
         <label className="checkout-field">
-          <span>Order reference</span>
-          <input name="reference" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={120} required />
+          <span>Phone number used at checkout</span>
+          <input name="phone" type="tel" autoComplete="tel" maxLength={32} />
         </label>
         <label className="checkout-field">
-          <span>Email or phone used at checkout</span>
-          <input name="contact" type="text" autoComplete="off" maxLength={254} required />
+          <span>ORDER NO. (last 8 characters)</span>
+          <input name="orderNumber" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={8} />
+        </label>
+        <div className="track-payment-divider" aria-hidden="true">OR USE YOUR FULL PAYMENT REFERENCE</div>
+        <label className="checkout-field track-payment-field-wide">
+          <span>Full payment reference</span>
+          <input name="paymentReference" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={120} />
         </label>
         {message && <p className={`track-payment-message${isRateLimited ? ' is-limited' : ''}`} role="alert">{message}</p>}
         <button className="button button-accent track-payment-submit" type="submit" disabled={isSubmitting}>
-          {isSubmitting ? <><LoaderCircle size={16} className="checkout-spinner" aria-hidden="true" /> Checking payment</> : <>Track my payment <ArrowRight size={16} aria-hidden="true" /></>}
+          {isSubmitting ? <><LoaderCircle size={16} className="checkout-spinner" aria-hidden="true" /> Checking payment</> : <>Check payment <ArrowRight size={16} aria-hidden="true" /></>}
         </button>
       </form>
 
-      {order && <section className="track-payment-result" aria-live="polite" aria-labelledby="track-result-heading">
+      {result?.mode === 'phone-only' && <section className="track-payment-phone-result" aria-live="polite" aria-labelledby="track-status-heading">
+        <span className="eyebrow">PAYMENT LOOKUP</span>
+        <h2 id="track-status-heading">Payment status</h2>
+        <ul className="track-payment-status-list">
+          {result.statuses.map((status, index) => <li key={`${status}-${index}`}><span className={`track-payment-status is-${status}`}>{status}</span></li>)}
+        </ul>
+      </section>}
+
+      {result?.mode === 'order' && <section className="track-payment-result" aria-live="polite" aria-labelledby="track-result-heading">
         <div className="track-payment-result-heading">
           <div>
             <span className="eyebrow">PAYMENT DETAILS</span>
             <h2 id="track-result-heading">Your order</h2>
           </div>
-          <span className={`track-payment-status is-${order.status}`}>{order.status}</span>
+          <span className={`track-payment-status is-${result.order.status}`}>{result.order.status}</span>
         </div>
+        <OrderReference reference={result.order.reference} />
         <dl className="track-payment-details">
-          <div><dt>Amount</dt><dd>{formatNaira(order.amountNaira)}</dd></div>
-          <div><dt>Date</dt><dd><time dateTime={order.date}>{new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeZone: 'Africa/Lagos' }).format(new Date(order.date))}</time></dd></div>
-          <div><dt>Ticket type</dt><dd>{order.ticketType}</dd></div>
-          <div><dt>Quantity</dt><dd>{order.quantity}</dd></div>
-          <div><dt>Reference</dt><dd>{order.reference}</dd></div>
+          <div><dt>Amount</dt><dd>{formatNaira(result.order.amountNaira)}</dd></div>
+          <div><dt>Date</dt><dd><time dateTime={result.order.date}>{new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeZone: 'Africa/Lagos' }).format(new Date(result.order.date))}</time></dd></div>
+          <div><dt>Ticket type</dt><dd>{result.order.ticketType}</dd></div>
+          <div><dt>Quantity</dt><dd>{result.order.quantity}</dd></div>
         </dl>
-        {order.ticketsUrl && <Link className="button button-dark" href={order.ticketsUrl}>View my tickets <ArrowRight size={16} aria-hidden="true" /></Link>}
+        {result.order.status === 'paid' && result.order.tickets.length > 0 && <IssuedTickets tickets={result.order.tickets} showReminder={false} />}
+        {result.order.status === 'paid' && result.order.tickets.length === 0 && <p className="ticket-generation-notice">Your payment is confirmed. Tickets are not available yet.</p>}
       </section>}
     </div>
   )

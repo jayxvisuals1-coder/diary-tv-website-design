@@ -5,7 +5,7 @@ import { TrackPaymentForm } from '@/components/track-payment-form'
 
 export const metadata: Metadata = {
   title: 'Track my payment',
-  description: 'Securely check your DIARY TV ticket payment using your order reference and checkout email or phone.',
+  description: 'Check a DIARY TV ticket payment with your checkout phone number and ORDER NO., or with your full payment reference.',
 }
 
 export default function TrackPaymentPage() {
@@ -15,11 +15,11 @@ export default function TrackPaymentPage() {
       <div className="track-payment-intro">
         <span className="eyebrow">JEAN CARNIVAL / TICKET SUPPORT</span>
         <h1>Track my payment</h1>
-        <p>Enter your order reference and the email address or phone number you used at checkout.</p>
+        <p>Enter your phone number and ORDER NO., use your phone number to check payment status only, or enter the full payment reference from your receipt.</p>
       </div>
       <div className="track-payment-panel">
         <TrackPaymentForm />
-        <p className="track-payment-privacy"><ShieldCheck size={16} aria-hidden="true" /> We only show an order when both details match the original checkout.</p>
+        <p className="track-payment-privacy"><ShieldCheck size={16} aria-hidden="true" /> Phone-only checks show status without tickets. Use your phone with the ORDER NO., or your full payment reference, to access tickets.</p>
       </div>
     </main>
   )

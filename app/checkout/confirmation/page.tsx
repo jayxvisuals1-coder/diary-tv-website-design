@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { eq } from 'drizzle-orm'
 import { ArrowLeft, ArrowRight, CircleCheck, Clock3, CircleX } from 'lucide-react'
 import { IssuedTickets } from '@/components/issued-tickets'
+import { OrderReference } from '@/components/order-reference'
 import { db } from '@/lib/db'
 import { jeanCarnivalTicketOrders } from '@/lib/db/schema'
 import { createIssuedTickets, type IssuedTicket } from '@/lib/ticket-qr'
@@ -16,7 +17,7 @@ export default async function CheckoutConfirmationPage({
   searchParams: Promise<{ reference?: string; status?: string }>
 }) {
   const { reference, status: callbackStatus } = await searchParams
-  const safeReference = reference && /^JC-[a-f\d]{32}$/i.test(reference) ? reference : ''
+  const safeReference = reference && /^JC-[a-f\d]{32}$/i.test(reference) ? reference.toUpperCase() : ''
   let order: {
     id: string
     reference: string
@@ -93,7 +94,7 @@ export default async function CheckoutConfirmationPage({
       <span className="eyebrow">JEAN CARNIVAL / TICKET CHECKOUT</span>
       <h1>{details.title}</h1>
       <p>{details.copy}</p>
-      {safeReference && <p className="checkout-reference">Reference ending {safeReference.slice(-8)}</p>}
+      {safeReference && <OrderReference reference={safeReference} />}
       {status === 'success' && issuedTickets.length > 0 && <IssuedTickets tickets={issuedTickets} />}
       {status === 'success' && issuedTickets.length === 0 && <p className="ticket-generation-notice">Your payment is confirmed. Refresh this page or use payment tracking to load your tickets.</p>}
       <div className="checkout-followup">

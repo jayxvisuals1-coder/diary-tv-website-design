@@ -1,5 +1,6 @@
 import { createHmac } from 'node:crypto'
-import { and, eq, inArray, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, sql } from 'drizzle-orm'
+import { createIssuedTickets } from '@/lib/ticket-qr'
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { jeanCarnivalTicketOrders, ticketPaymentLookupRateLimits } from '@/lib/db/schema'
@@ -52,15 +53,57 @@ function normalizePhone(value: string) {
   let digits = value.replace(/\D/g, '')
   if (digits.startsWith('00')) digits = digits.slice(2)
 
-  const candidates = new Set([digits])
-  if (digits.startsWith('0') && digits.length === 11) candidates.add(`234${digits.slice(1)}`)
-  if (digits.startsWith('234') && digits.length === 13) candidates.add(`0${digits.slice(3)}`)
+  let nationalNumber = digits.startsWith('234') ? digits.slice(3) : digits
+  if (nationalNumber.startsWith('0')) nationalNumber = nationalNumber.slice(1)
+  if (nationalNumber.length < 7 || nationalNumber.length > 12) return []
 
-  return [...candidates].filter((candidate) => candidate.length >= 7 && candidate.length <= 15)
+  return [...new Set([
+    nationalNumber,
+    `0${nationalNumber}`,
+    `234${nationalNumber}`,
+    `2340${nationalNumber}`,
+  ])]
+}
+
+function normalizeStatus(status: string): 'pending' | 'paid' | 'failed' | 'refunded' {
+  return ['pending', 'paid', 'failed', 'refunded'].includes(status)
+    ? status as 'pending' | 'paid' | 'failed' | 'refunded'
+    : 'pending'
 }
 
 function ticketLabel(ticketType: string) {
   return ticketOptions.find((ticket) => ticket.id.replaceAll('-', '_') === ticketType)?.label ?? 'Ticket'
+}
+
+type TrackedOrder = {
+  id: string
+  reference: string
+  status: string
+  amountKobo: number
+  ticketType: string
+  quantity: number
+  createdAt: Date
+  paidAt: Date | null
+}
+
+async function createOrderResult(order: TrackedOrder) {
+  const status = normalizeStatus(order.status)
+  const tickets = status === 'paid'
+    ? await createIssuedTickets(order.id, order.reference, order.ticketType, order.quantity)
+    : []
+
+  return {
+    mode: 'order' as const,
+    order: {
+      reference: order.reference,
+      status,
+      amountNaira: order.amountKobo / 100,
+      date: (order.paidAt ?? order.createdAt).toISOString(),
+      ticketType: ticketLabel(order.ticketType),
+      quantity: order.quantity,
+      tickets,
+    },
+  }
 }
 
 export async function POST(request: Request) {
@@ -79,9 +122,17 @@ export async function POST(request: Request) {
 
   if (!input || typeof input !== 'object') return noMatch()
   const body = input as Record<string, unknown>
-  const reference = typeof body.reference === 'string' ? body.reference.trim().toUpperCase() : ''
-  const contact = typeof body.contact === 'string' ? body.contact.trim() : ''
-  if (!/^JC-[A-F\d]{32}$/.test(reference) || !contact || contact.length > 254) return noMatch()
+  const paymentReference = typeof body.paymentReference === 'string'
+    ? body.paymentReference.trim().toUpperCase()
+    : typeof body.reference === 'string'
+      ? body.reference.trim().toUpperCase()
+      : ''
+  const orderNumber = typeof body.orderNumber === 'string' ? body.orderNumber.trim().toUpperCase() : ''
+  const phone = typeof body.phone === 'string'
+    ? body.phone.trim()
+    : typeof body.contact === 'string'
+      ? body.contact.trim()
+      : ''
 
   try {
     const attemptCount = await registerLookup(request)
@@ -92,49 +143,79 @@ export async function POST(request: Request) {
       })
     }
 
-    let contactCondition
-    if (contact.includes('@')) {
-      const email = contact.toLowerCase()
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return noMatch()
-      contactCondition = eq(sql<string>`lower(${jeanCarnivalTicketOrders.email})`, email)
-    } else {
-      const phones = normalizePhone(contact)
-      if (!phones.length) return noMatch()
-      contactCondition = inArray(
-        sql<string>`regexp_replace(coalesce(${jeanCarnivalTicketOrders.phone}, ''), '[^0-9]', '', 'g')`,
-        phones,
-      )
+    if (paymentReference) {
+      if (!/^JC-[A-F0-9]{32}$/.test(paymentReference)) return noMatch()
+
+      const [order] = await db
+        .select({
+          id: jeanCarnivalTicketOrders.id,
+          reference: jeanCarnivalTicketOrders.reference,
+          status: jeanCarnivalTicketOrders.status,
+          amountKobo: jeanCarnivalTicketOrders.amountKobo,
+          ticketType: jeanCarnivalTicketOrders.ticketType,
+          quantity: jeanCarnivalTicketOrders.quantity,
+          createdAt: jeanCarnivalTicketOrders.createdAt,
+          paidAt: jeanCarnivalTicketOrders.paidAt,
+        })
+        .from(jeanCarnivalTicketOrders)
+        .where(eq(jeanCarnivalTicketOrders.reference, paymentReference))
+        .limit(1)
+
+      if (!order) return noMatch()
+      return NextResponse.json({ result: await createOrderResult(order) }, {
+        headers: { 'Cache-Control': 'no-store', 'Referrer-Policy': 'strict-origin-when-cross-origin' },
+      })
     }
 
-    const [order] = await db
-      .select({
-        reference: jeanCarnivalTicketOrders.reference,
-        status: jeanCarnivalTicketOrders.status,
-        amountKobo: jeanCarnivalTicketOrders.amountKobo,
-        ticketType: jeanCarnivalTicketOrders.ticketType,
-        quantity: jeanCarnivalTicketOrders.quantity,
-        createdAt: jeanCarnivalTicketOrders.createdAt,
-        paidAt: jeanCarnivalTicketOrders.paidAt,
+    if (!phone || phone.length > 32) return noMatch()
+    if (orderNumber && !/^[A-F0-9]{8}$/.test(orderNumber)) return noMatch()
+
+    const phones = normalizePhone(phone)
+    if (!phones.length) return noMatch()
+
+    const phoneCondition = inArray(
+      sql<string>`regexp_replace(coalesce(${jeanCarnivalTicketOrders.phone}, ''), '[^0-9]', '', 'g')`,
+      phones,
+    )
+
+    if (orderNumber) {
+      const [order] = await db
+        .select({
+          id: jeanCarnivalTicketOrders.id,
+          reference: jeanCarnivalTicketOrders.reference,
+          status: jeanCarnivalTicketOrders.status,
+          amountKobo: jeanCarnivalTicketOrders.amountKobo,
+          ticketType: jeanCarnivalTicketOrders.ticketType,
+          quantity: jeanCarnivalTicketOrders.quantity,
+          createdAt: jeanCarnivalTicketOrders.createdAt,
+          paidAt: jeanCarnivalTicketOrders.paidAt,
+        })
+        .from(jeanCarnivalTicketOrders)
+        .where(and(
+          phoneCondition,
+          sql`upper(right(${jeanCarnivalTicketOrders.reference}, 8)) = ${orderNumber}`,
+        ))
+        .limit(1)
+
+      if (!order) return noMatch()
+      return NextResponse.json({ result: await createOrderResult(order) }, {
+        headers: { 'Cache-Control': 'no-store', 'Referrer-Policy': 'strict-origin-when-cross-origin' },
       })
+    }
+
+    const matches = await db
+      .select({ status: jeanCarnivalTicketOrders.status })
       .from(jeanCarnivalTicketOrders)
-      .where(and(eq(jeanCarnivalTicketOrders.reference, reference), contactCondition))
-      .limit(1)
+      .where(phoneCondition)
+      .orderBy(desc(jeanCarnivalTicketOrders.createdAt))
+      .limit(10)
 
-    if (!order) return noMatch()
-
-    const status = ['pending', 'paid', 'failed', 'refunded'].includes(order.status)
-      ? order.status as 'pending' | 'paid' | 'failed' | 'refunded'
-      : 'pending'
+    if (matches.length === 0) return noMatch()
 
     return NextResponse.json({
-      order: {
-        reference: order.reference,
-        status,
-        amountNaira: order.amountKobo / 100,
-        date: (order.paidAt ?? order.createdAt).toISOString(),
-        ticketType: ticketLabel(order.ticketType),
-        quantity: order.quantity,
-        ticketsUrl: status === 'paid' ? `/checkout/confirmation?reference=${encodeURIComponent(order.reference)}` : null,
+      result: {
+        mode: 'phone-only',
+        statuses: matches.map((match) => normalizeStatus(match.status)),
       },
     }, { headers: { 'Cache-Control': 'no-store', 'Referrer-Policy': 'strict-origin-when-cross-origin' } })
   } catch {
