@@ -280,7 +280,9 @@ body { font-family: var(--font-body), Arial, sans-serif; }
 .issued-ticket-details { display: grid; flex: 1; min-width: 0; gap: 6px; }
 .issued-ticket-details > span { margin-top: 4px; color: #756c65; font-size: 8px; font-weight: 700; letter-spacing: .12em; }
 .issued-ticket-details > strong { font-size: 11px; }
-.issued-ticket-body img { width: 140px; height: 140px; object-fit: contain; background: white; }
+.issued-ticket-qr { flex: none; margin: 0; padding: 8px; border: 1px solid #e3ddd2; background: #fff; text-align: center; }
+.issued-ticket-body img { display: block; width: 180px; height: 180px; object-fit: contain; background: white; }
+.issued-ticket-qr figcaption { margin-top: 6px; color: #756c65; font-size: 9px; font-weight: 700; letter-spacing: .12em; }
 .issued-ticket-note { margin: 10px 0 0; color: #756c65; font-size: 9px; }
 .ticket-issued-dialog { width: min(940px, calc(100vw - 28px)); max-width: none; max-height: calc(100dvh - 28px); padding: 0; border: 1px solid #ffffff2e; background: var(--paper); color: var(--ink); box-shadow: 0 28px 90px #0008; }
 .ticket-issued-dialog::backdrop { background: #160e0bd9; backdrop-filter: blur(5px); }

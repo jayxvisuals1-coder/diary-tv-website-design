@@ -26,7 +26,10 @@ function TicketCard({ ticket }: { ticket: IssuedTicket }) {
           <span>ADMITS</span>
           <strong>{ticket.admission}</strong>
         </div>
-        <img src={ticket.qrCode} alt={`QR code for ticket ${ticket.number} of ${ticket.total}`} width={160} height={160} />
+        <figure className="issued-ticket-qr">
+          <img src={ticket.qrCode} alt={`QR code for ticket ${ticket.number} of ${ticket.total}`} width={160} height={160} />
+          <figcaption>SCAN AT THE GATE</figcaption>
+        </figure>
       </div>
       <p className="issued-ticket-note">Present this QR code at the gate.</p>
     </article>
