@@ -109,7 +109,7 @@ export default async function CheckoutConfirmationPage({
   }
 
   return (
-    <main id="main-content" className="checkout-result">
+    <main id="main-content" className={`checkout-result is-${status}`}>
       <div className={`checkout-result-icon is-${status}`}>
         {details.icon}
       </div>

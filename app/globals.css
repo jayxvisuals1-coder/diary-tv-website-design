@@ -120,6 +120,11 @@ button { cursor: pointer; }
 .checkout-result-icon.is-failed { color: #8d2c24; border-color: #d4aaa5; }
 .checkout-result h1 { max-width: 700px; margin: 16px 0; font: 500 clamp(45px,7vw,78px)/.98 var(--font-display),sans-serif; letter-spacing: -.05em; }
 .checkout-result>p { max-width: 460px; color: #756c65; font-size: 13px; line-height: 1.8; }
+.checkout-result.is-pending { justify-content: flex-start; padding-top: clamp(56px, 9vw, 100px); }
+.checkout-result.is-pending .checkout-result-icon { width: 82px; height: 82px; margin-bottom: 20px; }
+.checkout-result.is-pending h1 { max-width: 860px; font-size: clamp(40px, 8vw, 76px); }
+.checkout-result.is-pending > p { max-width: 850px; font-size: clamp(14px, 2.2vw, 20px); }
+.checkout-result.is-pending > .order-reference { width: min(100%, 900px); margin-top: 24px; padding: 22px; border: 1px solid #ddd6ca; background: #fff; text-align: left; }
 
 .checkout-result .button { margin-top: 17px; }
 @media (max-width: 900px) { .review-section { padding-left: 7%; padding-right: 7%; gap: 5%; }.review-content { gap: 15px; } }
