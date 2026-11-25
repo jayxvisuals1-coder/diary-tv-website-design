@@ -2,18 +2,18 @@
 
 import { FormEvent, useRef, useState } from 'react'
 import { ArrowRight, LoaderCircle } from 'lucide-react'
-import { ticketOptions, type TicketType } from '@/lib/ticketing'
+import type { TicketCategory } from '@/lib/ticketing'
 
 const formatNaira = (amount: number) =>
-  new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(amount)
+  new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(amount)
 
-export function TicketCheckout() {
-  const [ticketType, setTicketType] = useState<TicketType>('early-bird')
+export function TicketCheckout({ categories }: { categories: TicketCategory[] }) {
+  const [ticketCategoryId, setTicketCategoryId] = useState(categories[0]?.id ?? '')
   const [quantity, setQuantity] = useState(1)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [message, setMessage] = useState('')
   const idempotencyKey = useRef<string | null>(null)
-  const selectedTicket = ticketOptions.find((ticket) => ticket.id === ticketType) ?? ticketOptions[0]
+  const selectedCategory = categories.find((category) => category.id === ticketCategoryId) ?? categories[0]
 
   function resetIdempotencyKey() {
     idempotencyKey.current = null
@@ -36,7 +36,7 @@ export function TicketCheckout() {
           fullName: formData.get('fullName'),
           email: formData.get('email'),
           phone: formData.get('phone'),
-          ticketType,
+          ticketCategoryId,
           quantity,
         }),
       })
@@ -56,16 +56,19 @@ export function TicketCheckout() {
       <label className="checkout-field">
         <span>Ticket type</span>
         <select
-          name="ticketType"
-          value={ticketType}
+          name="ticketCategoryId"
+          value={ticketCategoryId}
+          disabled={categories.length === 0}
           onChange={(event) => {
-            setTicketType(event.target.value as TicketType)
+            setTicketCategoryId(event.target.value)
             resetIdempotencyKey()
           }}
         >
-          {ticketOptions.map((ticket) => (
-            <option key={ticket.id} value={ticket.id}>{ticket.label} — {formatNaira(ticket.priceNaira)}</option>
-          ))}
+          {categories.length === 0
+            ? <option value="">No tickets available</option>
+            : categories.map((category) => (
+              <option key={category.id} value={category.id}>{category.name} — {formatNaira(category.priceKobo / 100)}</option>
+            ))}
         </select>
       </label>
       <label className="checkout-field">
@@ -97,10 +100,10 @@ export function TicketCheckout() {
       </label>
       <div className="checkout-total" aria-live="polite">
         <span>Total</span>
-        <strong>{formatNaira(selectedTicket.priceNaira * quantity)}</strong>
+        <strong>{selectedCategory ? formatNaira((selectedCategory.priceKobo * quantity) / 100) : '—'}</strong>
       </div>
       {message && <p className="checkout-message" role="alert">{message}</p>}
-      <button className="button button-accent checkout-submit" type="submit" disabled={isSubmitting}>
+      <button className="button button-accent checkout-submit" type="submit" disabled={isSubmitting || !selectedCategory}>
         {isSubmitting ? <><LoaderCircle size={16} className="checkout-spinner" aria-hidden="true" /> Redirecting to Paystack</> : <>Continue to secure checkout <ArrowRight size={16} aria-hidden="true" /></>}
       </button>
       <p className="checkout-note">Payments are processed securely by Paystack. Your ticket is confirmed after payment verification.</p>

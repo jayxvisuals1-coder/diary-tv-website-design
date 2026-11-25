@@ -116,7 +116,7 @@ export default async function CheckoutConfirmationPage({
   let issuedTickets: IssuedTicket[] = []
   if (status === 'success' && order) {
     try {
-      issuedTickets = await createIssuedTickets(order.id, order.reference, order.ticketType, order.quantity)
+      issuedTickets = await createIssuedTickets(order.id, order.reference, order.quantity)
     } catch {
       issuedTickets = []
     }

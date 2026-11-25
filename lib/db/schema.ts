@@ -51,9 +51,16 @@ export const ticketCategories = pgTable('ticket_categories', {
   id: uuid('id').primaryKey(),
   eventId: uuid('event_id').notNull(),
   name: text('name').notNull(),
+  description: text('description').notNull().default(''),
+  priceKobo: integer('price_kobo').notNull(),
   quantityAvailable: integer('quantity_available').notNull(),
-  quantitySold: integer('quantity_sold').notNull(),
+  quantitySold: integer('quantity_sold').notNull().default(0),
+  salesStart: timestamp('sales_start', { withTimezone: true }),
+  salesEnd: timestamp('sales_end', { withTimezone: true }),
   available: boolean('available').notNull().default(true),
+  sortOrder: integer('sort_order').notNull().default(0),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 })
 
 export const tickets = pgTable('tickets', {

@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 import { and, eq, ne, sql } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import { jeanCarnivalTicketOrders, ticketCategories, tickets } from '@/lib/db/schema'
-import { createTicketCode, ticketOptions } from '@/lib/ticketing'
+import { createTicketCode } from '@/lib/ticketing'
 
 export type PaymentVerification = 'success' | 'failed' | 'pending' | 'refunded' | 'expired' | 'paid_needs_refund'
 
@@ -96,6 +96,7 @@ export async function verifyPaystackTransaction(reference: string): Promise<Paym
             ? await tx
                 .select({
                   id: ticketCategories.id,
+                  name: ticketCategories.name,
                   available: ticketCategories.available,
                   quantityAvailable: ticketCategories.quantityAvailable,
                   quantitySold: ticketCategories.quantitySold,
@@ -143,10 +144,9 @@ export async function verifyPaystackTransaction(reference: string): Promise<Paym
             return markNeedsRefund()
           }
 
-          const option = ticketOptions.find((ticket) => ticket.id.replaceAll('-', '_') === currentOrder.ticketType)
-          const isTableOrder = option?.id === 'table'
+          const isTableOrder = category.name.toLowerCase() === 'table reservation'
           const ticketCount = currentOrder.quantity * (isTableOrder ? 4 : 1)
-          if (!option || !Number.isInteger(ticketCount) || ticketCount < 1 || !category.available) {
+          if (!Number.isInteger(ticketCount) || ticketCount < 1 || !category.available) {
             return markNeedsRefund()
           }
 

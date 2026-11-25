@@ -3,8 +3,7 @@ import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import { createIssuedTickets } from '@/lib/ticket-qr'
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { jeanCarnivalTicketOrders, ticketPaymentLookupRateLimits } from '@/lib/db/schema'
-import { ticketOptions } from '@/lib/ticketing'
+import { jeanCarnivalTicketOrders, ticketCategories, ticketPaymentLookupRateLimits } from '@/lib/db/schema'
 
 export const runtime = 'nodejs'
 
@@ -71,16 +70,13 @@ function normalizeStatus(status: string): 'pending' | 'paid' | 'failed' | 'refun
     : 'pending'
 }
 
-function ticketLabel(ticketType: string) {
-  return ticketOptions.find((ticket) => ticket.id.replaceAll('-', '_') === ticketType)?.label ?? 'Ticket'
-}
-
 type TrackedOrder = {
   id: string
   reference: string
   status: string
   amountKobo: number
   ticketType: string
+  categoryName: string | null
   quantity: number
   createdAt: Date
   paidAt: Date | null
@@ -89,7 +85,7 @@ type TrackedOrder = {
 async function createOrderResult(order: TrackedOrder) {
   const status = normalizeStatus(order.status)
   const tickets = status === 'paid'
-    ? await createIssuedTickets(order.id, order.reference, order.ticketType, order.quantity)
+    ? await createIssuedTickets(order.id, order.reference, order.quantity)
     : []
 
   return {
@@ -99,7 +95,7 @@ async function createOrderResult(order: TrackedOrder) {
       status,
       amountNaira: order.amountKobo / 100,
       date: (order.paidAt ?? order.createdAt).toISOString(),
-      ticketType: ticketLabel(order.ticketType),
+      ticketType: order.categoryName ?? 'Ticket',
       quantity: order.quantity,
       tickets,
     },
@@ -153,11 +149,13 @@ export async function POST(request: Request) {
           status: jeanCarnivalTicketOrders.status,
           amountKobo: jeanCarnivalTicketOrders.amountKobo,
           ticketType: jeanCarnivalTicketOrders.ticketType,
+          categoryName: ticketCategories.name,
           quantity: jeanCarnivalTicketOrders.quantity,
           createdAt: jeanCarnivalTicketOrders.createdAt,
           paidAt: jeanCarnivalTicketOrders.paidAt,
         })
         .from(jeanCarnivalTicketOrders)
+        .leftJoin(ticketCategories, eq(ticketCategories.id, jeanCarnivalTicketOrders.ticketCategoryId))
         .where(eq(jeanCarnivalTicketOrders.reference, paymentReference))
         .limit(1)
 
@@ -186,11 +184,13 @@ export async function POST(request: Request) {
           status: jeanCarnivalTicketOrders.status,
           amountKobo: jeanCarnivalTicketOrders.amountKobo,
           ticketType: jeanCarnivalTicketOrders.ticketType,
+          categoryName: ticketCategories.name,
           quantity: jeanCarnivalTicketOrders.quantity,
           createdAt: jeanCarnivalTicketOrders.createdAt,
           paidAt: jeanCarnivalTicketOrders.paidAt,
         })
         .from(jeanCarnivalTicketOrders)
+        .leftJoin(ticketCategories, eq(ticketCategories.id, jeanCarnivalTicketOrders.ticketCategoryId))
         .where(and(
           phoneCondition,
           sql`upper(right(${jeanCarnivalTicketOrders.reference}, 8)) = ${orderNumber}`,

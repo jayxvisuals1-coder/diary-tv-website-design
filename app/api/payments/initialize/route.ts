@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { events, jeanCarnivalTicketOrders, ticketCategories } from '@/lib/db/schema'
 import { getSiteOrigin } from '@/lib/paystack'
-import { getTicketOption } from '@/lib/ticketing'
+
 
 export const runtime = 'nodejs'
 
@@ -81,10 +81,9 @@ export async function POST(request: Request) {
     const fullName = typeof input.fullName === 'string' ? input.fullName.trim() : ''
     const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : ''
     const phone = typeof input.phone === 'string' ? input.phone.trim() : ''
-    const ticketType = typeof input.ticketType === 'string' ? input.ticketType : ''
+    const ticketCategoryId = typeof input.ticketCategoryId === 'string' ? input.ticketCategoryId : ''
     const quantity = input.quantity
     const idempotencyKey = typeof input.idempotencyKey === 'string' ? input.idempotencyKey : ''
-    const ticket = getTicketOption(ticketType)
 
     if (fullName.length < 2 || fullName.length > 120) {
       return NextResponse.json({ error: 'Enter your full name to continue.' }, { status: 400 })
@@ -95,33 +94,58 @@ export async function POST(request: Request) {
     if (phone.length > 32 || (phone && !/^[+\d()\s.-]{7,32}$/.test(phone))) {
       return NextResponse.json({ error: 'Enter a valid phone number or leave it blank.' }, { status: 400 })
     }
-    if (!ticket || typeof quantity !== 'number' || !Number.isInteger(quantity) || quantity < 1 || quantity > 10) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ticketCategoryId) || typeof quantity !== 'number' || !Number.isInteger(quantity) || quantity < 1 || quantity > 10) {
       return NextResponse.json({ error: 'Choose a valid ticket and quantity.' }, { status: 400 })
     }
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey)) {
       return NextResponse.json({ error: 'Refresh the checkout and try again.' }, { status: 400 })
     }
 
-    const storedTicketType = ticketType === 'early-bird' ? 'early_bird' : ticketType
-    const amountKobo = ticket.priceNaira * quantity * 100
+    const [category] = await db
+      .select({
+        id: ticketCategories.id,
+        name: ticketCategories.name,
+        priceKobo: ticketCategories.priceKobo,
+        available: ticketCategories.available,
+        salesStart: ticketCategories.salesStart,
+        salesEnd: ticketCategories.salesEnd,
+      })
+      .from(ticketCategories)
+      .innerJoin(events, eq(events.id, ticketCategories.eventId))
+      .where(and(
+        eq(ticketCategories.id, ticketCategoryId),
+        eq(events.slug, 'jean-carnival'),
+      ))
+      .limit(1)
+
+    if (!category) {
+      return NextResponse.json({ error: 'This ticket category does not exist.' }, { status: 409 })
+    }
+    if (!category.available) {
+      return NextResponse.json({ error: 'This ticket category is not available.' }, { status: 409 })
+    }
+    const now = Date.now()
+    if (category.salesStart && category.salesStart.getTime() > now) {
+      return NextResponse.json({ error: 'Sales have not started yet.' }, { status: 409 })
+    }
+    if (category.salesEnd && category.salesEnd.getTime() <= now) {
+      return NextResponse.json({ error: `${category.name} sales have ended.` }, { status: 409 })
+    }
+
+    const normalizedCategoryName = category.name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 32) || 'ticket'
+    const storedTicketType = category.name.toLowerCase() === 'table reservation'
+      ? 'table'
+      : normalizedCategoryName
+    const amountKobo = category.priceKobo * quantity
     if (!Number.isSafeInteger(amountKobo) || amountKobo <= 0) {
       return NextResponse.json({ error: 'The ticket total is invalid.' }, { status: 400 })
     }
 
     const reference = `JC-${idempotencyKey.replaceAll('-', '')}`
-    const [category] = await db
-      .select({ id: ticketCategories.id })
-      .from(ticketCategories)
-      .innerJoin(events, eq(events.id, ticketCategories.eventId))
-      .where(and(
-        eq(events.slug, 'jean-carnival'),
-        eq(ticketCategories.name, ticket.label),
-      ))
-      .limit(1)
-
-    if (!category) {
-      return NextResponse.json({ error: 'This ticket category is unavailable. Please contact support.' }, { status: 409 })
-    }
 
     let [order] = await db
       .select()
@@ -219,7 +243,7 @@ export async function POST(request: Request) {
         metadata: {
           custom_fields: [
             { display_name: 'Event', variable_name: 'event', value: 'Jean Carnival' },
-            { display_name: 'Ticket', variable_name: 'ticket_type', value: ticket.label },
+            { display_name: 'Ticket', variable_name: 'ticket_type', value: category.name },
             { display_name: 'Quantity', variable_name: 'quantity', value: String(quantity) },
           ],
         },

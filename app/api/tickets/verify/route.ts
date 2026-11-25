@@ -3,7 +3,6 @@ import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { jeanCarnivalTicketOrders, tickets, ticketCategories } from '@/lib/db/schema'
 import { verifyTicketSignature } from '@/lib/ticket-qr'
-import { ticketOptions } from '@/lib/ticketing'
 
 export const runtime = 'nodejs'
 
@@ -59,8 +58,13 @@ export async function GET(request: Request) {
     if (!verifyTicketSignature(reference, ticketNumber, signature)) return invalidTicket()
 
     const [order] = await db
-      .select({ status: jeanCarnivalTicketOrders.status, quantity: jeanCarnivalTicketOrders.quantity, ticketType: jeanCarnivalTicketOrders.ticketType })
+      .select({
+        status: jeanCarnivalTicketOrders.status,
+        quantity: jeanCarnivalTicketOrders.quantity,
+        categoryName: ticketCategories.name,
+      })
       .from(jeanCarnivalTicketOrders)
+      .innerJoin(ticketCategories, eq(ticketCategories.id, jeanCarnivalTicketOrders.ticketCategoryId))
       .where(and(
         eq(jeanCarnivalTicketOrders.reference, reference),
         eq(jeanCarnivalTicketOrders.status, 'paid'),
@@ -69,11 +73,10 @@ export async function GET(request: Request) {
 
     if (!order) return invalidTicket()
 
-    const option = ticketOptions.find((ticket) => ticket.id.replaceAll('-', '_') === order.ticketType)
-    const ticketCount = order.quantity * (option?.id === 'table' ? 4 : 1)
-    if (!option || ticketNumber > ticketCount) return invalidTicket()
+    const ticketCount = order.quantity * (order.categoryName.toLowerCase() === 'table reservation' ? 4 : 1)
+    if (ticketNumber > ticketCount) return invalidTicket()
 
-    return NextResponse.json({ valid: true, event: 'Jean Carnival', ticketType: option.label, ticketNumber, quantity: ticketCount }, {
+    return NextResponse.json({ valid: true, event: 'Jean Carnival', ticketType: order.categoryName, ticketNumber, quantity: ticketCount }, {
       headers: { 'Cache-Control': 'no-store' },
     })
   } catch {

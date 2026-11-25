@@ -6,6 +6,13 @@ import { ArrowRight, Download } from 'lucide-react'
 import { OrderReference } from '@/components/order-reference'
 import type { IssuedTicket } from '@/lib/ticket-qr'
 
+const formatNaira = (amount: number) => new Intl.NumberFormat('en-NG', {
+  style: 'currency',
+  currency: 'NGN',
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
+}).format(amount)
+
 function TicketCard({ ticket }: { ticket: IssuedTicket }) {
   return (
     <article className="issued-ticket">
@@ -23,6 +30,8 @@ function TicketCard({ ticket }: { ticket: IssuedTicket }) {
       <div className="issued-ticket-body">
         <div className="issued-ticket-details">
           <OrderReference reference={ticket.paymentReference} compact />
+          <span>CATEGORY PRICE</span>
+          <strong>{formatNaira(ticket.categoryPriceKobo / 100)}</strong>
           <span>ADMITS</span>
           <strong>{ticket.admission}</strong>
         </div>

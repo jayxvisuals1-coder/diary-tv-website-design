@@ -2,14 +2,14 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 import * as QRCode from 'qrcode'
 import { asc, eq } from 'drizzle-orm'
 import { db } from '@/lib/db'
-import { tickets, ticketCategories } from '@/lib/db/schema'
+import { jeanCarnivalTicketOrders, tickets, ticketCategories } from '@/lib/db/schema'
 import { getSiteOrigin } from '@/lib/paystack'
-import { ticketOptions } from '@/lib/ticketing'
 
 export type IssuedTicket = {
   number: number
   total: number
   ticketType: string
+  categoryPriceKobo: number
   admission: string
   paymentReference: string
   ticketCode?: string
@@ -36,8 +36,20 @@ export function verifyTicketSignature(reference: string, ticketNumber: number, s
   return received.length === expected.length && timingSafeEqual(received, expected)
 }
 
-export async function createIssuedTickets(orderId: string, reference: string, ticketType: string, quantity: number): Promise<IssuedTicket[]> {
+export async function createIssuedTickets(orderId: string, reference: string, quantity: number): Promise<IssuedTicket[]> {
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10) return []
+
+  const [category] = await db
+    .select({
+      name: ticketCategories.name,
+      priceKobo: ticketCategories.priceKobo,
+    })
+    .from(jeanCarnivalTicketOrders)
+    .innerJoin(ticketCategories, eq(ticketCategories.id, jeanCarnivalTicketOrders.ticketCategoryId))
+    .where(eq(jeanCarnivalTicketOrders.id, orderId))
+    .limit(1)
+
+  if (!category) return []
 
   const storedTickets = await db
     .select({
@@ -55,6 +67,7 @@ export async function createIssuedTickets(orderId: string, reference: string, ti
       number: index + 1,
       total: storedTickets.length,
       ticketType: ticket.ticketType,
+      categoryPriceKobo: category.priceKobo,
       admission: ticket.ticketType.toLowerCase() === 'table reservation'
         ? ticket.holderName ?? 'Table guest'
         : '1 guest',
@@ -69,10 +82,7 @@ export async function createIssuedTickets(orderId: string, reference: string, ti
     })))
   }
 
-  const option = ticketOptions.find((ticket) => ticket.id.replaceAll('-', '_') === ticketType)
-  if (!option) return []
-
-  const ticketCount = option.id === 'table' ? quantity * 4 : quantity
+  const ticketCount = category.name.toLowerCase() === 'table reservation' ? quantity * 4 : quantity
 
   return Promise.all(Array.from({ length: ticketCount }, async (_, index) => {
     const number = index + 1
@@ -84,8 +94,9 @@ export async function createIssuedTickets(orderId: string, reference: string, ti
     return {
       number,
       total: ticketCount,
-      ticketType: option.label,
-      admission: option.id === 'table' ? `Table guest ${(index % 4) + 1} of 4` : '1 guest',
+      ticketType: category.name,
+      categoryPriceKobo: category.priceKobo,
+      admission: category.name.toLowerCase() === 'table reservation' ? `Table guest ${(index % 4) + 1} of 4` : '1 guest',
       paymentReference: reference,
       qrCode: await QRCode.toDataURL(verificationUrl.toString(), {
         errorCorrectionLevel: 'H',
