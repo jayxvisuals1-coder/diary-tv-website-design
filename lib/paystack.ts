@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { and, eq, ne, sql } from 'drizzle-orm'
 import { db } from '@/lib/db'
-import { events, jeanCarnivalTicketOrders, ticketCategories, tickets } from '@/lib/db/schema'
+import { jeanCarnivalTicketOrders, ticketCategories, tickets } from '@/lib/db/schema'
 import { createTicketCode, ticketOptions } from '@/lib/ticketing'
 
 export type PaymentVerification = 'success' | 'failed' | 'pending' | 'refunded' | 'expired' | 'paid_needs_refund'
@@ -96,7 +96,6 @@ export async function verifyPaystackTransaction(reference: string): Promise<Paym
             ? await tx
                 .select({
                   id: ticketCategories.id,
-                  name: ticketCategories.name,
                   available: ticketCategories.available,
                   quantityAvailable: ticketCategories.quantityAvailable,
                   quantitySold: ticketCategories.quantitySold,
@@ -242,7 +241,32 @@ export async function verifyPaystackTransaction(reference: string): Promise<Paym
       }
     }
 
-    if (payment.status === 'failed' || payment.status === 'abandoned' || !amountMatches || !currencyMatches) {
+    if (payment.status === 'success' && (!amountMatches || !currencyMatches)) {
+      const [updated] = await db
+        .update(jeanCarnivalTicketOrders)
+        .set({ status: 'paid_needs_refund', paidAt: new Date() })
+        .where(and(
+          eq(jeanCarnivalTicketOrders.reference, reference),
+          ne(jeanCarnivalTicketOrders.status, 'paid'),
+          ne(jeanCarnivalTicketOrders.status, 'refunded'),
+        ))
+        .returning({ status: jeanCarnivalTicketOrders.status })
+      if (updated) return 'paid_needs_refund'
+      const [currentOrder] = await db
+        .select({ status: jeanCarnivalTicketOrders.status })
+        .from(jeanCarnivalTicketOrders)
+        .where(eq(jeanCarnivalTicketOrders.reference, reference))
+        .limit(1)
+      return currentOrder?.status === 'paid'
+        ? 'success'
+        : currentOrder?.status === 'refunded'
+          ? 'refunded'
+          : currentOrder?.status === 'paid_needs_refund'
+            ? 'paid_needs_refund'
+            : 'pending'
+    }
+
+    if (payment.status === 'failed' || payment.status === 'abandoned') {
       if (!order.reservationExpiresAt || order.reservationExpiresAt.getTime() <= Date.now()) {
         await db
           .update(jeanCarnivalTicketOrders)
