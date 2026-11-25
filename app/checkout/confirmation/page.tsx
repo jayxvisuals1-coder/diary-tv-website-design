@@ -10,7 +10,7 @@ import { normalizeTicketPaymentReference, verifyPaystackTransaction } from '@/li
 
 export const dynamic = 'force-dynamic'
 
-type ConfirmationStatus = 'success' | 'failed' | 'pending' | 'refunded'
+type ConfirmationStatus = 'success' | 'failed' | 'pending' | 'refunded' | 'expired' | 'paid_needs_refund'
 
 export default async function CheckoutConfirmationPage({
   searchParams,
@@ -47,7 +47,7 @@ export default async function CheckoutConfirmationPage({
     }
   }
 
-  if (safeReference && order?.status === 'pending') {
+  if (safeReference && (order?.status === 'pending' || order?.status === 'expired')) {
     await verifyPaystackTransaction(safeReference)
 
     try {
@@ -70,11 +70,15 @@ export default async function CheckoutConfirmationPage({
 
   const status: ConfirmationStatus = order?.status === 'paid'
     ? 'success'
-    : order?.status === 'refunded' || callbackStatus === 'refunded'
-      ? 'refunded'
-      : order?.status === 'failed' || callbackStatus === 'failed'
-        ? 'failed'
-        : 'pending'
+    : order?.status === 'paid_needs_refund' || callbackStatus === 'paid_needs_refund'
+      ? 'paid_needs_refund'
+      : order?.status === 'expired' || callbackStatus === 'expired'
+        ? 'expired'
+        : order?.status === 'refunded' || callbackStatus === 'refunded'
+          ? 'refunded'
+          : order?.status === 'failed' || callbackStatus === 'failed'
+            ? 'failed'
+            : 'pending'
 
   const details = {
     success: {
@@ -91,6 +95,16 @@ export default async function CheckoutConfirmationPage({
       icon: <Clock3 size={27} aria-hidden="true" />,
       title: 'Payment is being confirmed.',
       copy: 'We have not marked this order as paid yet. Please refresh in a moment or contact Diary TV if the status remains pending.',
+    },
+    expired: {
+      icon: <CircleX size={27} aria-hidden="true" />,
+      title: 'This ticket reservation expired.',
+      copy: 'If you completed payment, contact Diary TV support with your payment reference so the team can help.',
+    },
+    paid_needs_refund: {
+      icon: <CircleX size={27} aria-hidden="true" />,
+      title: 'Your payment needs attention.',
+      copy: 'We could not issue tickets for this payment. Please contact Diary TV support with your payment reference.',
     },
     refunded: {
       icon: <CircleX size={27} aria-hidden="true" />,

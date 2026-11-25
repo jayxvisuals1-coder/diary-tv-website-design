@@ -1,7 +1,7 @@
-import { eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { jeanCarnivalTicketOrders } from '@/lib/db/schema'
+import { events, jeanCarnivalTicketOrders, ticketCategories } from '@/lib/db/schema'
 import { getSiteOrigin } from '@/lib/paystack'
 import { getTicketOption } from '@/lib/ticketing'
 
@@ -82,7 +82,7 @@ export async function POST(request: Request) {
     const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : ''
     const phone = typeof input.phone === 'string' ? input.phone.trim() : ''
     const ticketType = typeof input.ticketType === 'string' ? input.ticketType : ''
-    const quantity = Number(input.quantity)
+    const quantity = input.quantity
     const idempotencyKey = typeof input.idempotencyKey === 'string' ? input.idempotencyKey : ''
     const ticket = getTicketOption(ticketType)
 
@@ -95,7 +95,7 @@ export async function POST(request: Request) {
     if (phone.length > 32 || (phone && !/^[+\d()\s.-]{7,32}$/.test(phone))) {
       return NextResponse.json({ error: 'Enter a valid phone number or leave it blank.' }, { status: 400 })
     }
-    if (!ticket || !Number.isInteger(quantity) || quantity < 1 || quantity > 10) {
+    if (!ticket || typeof quantity !== 'number' || !Number.isInteger(quantity) || quantity < 1 || quantity > 10) {
       return NextResponse.json({ error: 'Choose a valid ticket and quantity.' }, { status: 400 })
     }
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey)) {
@@ -109,6 +109,20 @@ export async function POST(request: Request) {
     }
 
     const reference = `JC-${idempotencyKey.replaceAll('-', '')}`
+    const [category] = await db
+      .select({ id: ticketCategories.id })
+      .from(ticketCategories)
+      .innerJoin(events, eq(events.id, ticketCategories.eventId))
+      .where(and(
+        eq(events.slug, 'jean-carnival'),
+        eq(ticketCategories.name, ticket.label),
+      ))
+      .limit(1)
+
+    if (!category) {
+      return NextResponse.json({ error: 'This ticket category is unavailable. Please contact support.' }, { status: 409 })
+    }
+
     let [order] = await db
       .select()
       .from(jeanCarnivalTicketOrders)
@@ -120,37 +134,67 @@ export async function POST(request: Request) {
       order.fullName !== fullName ||
       order.ticketType !== storedTicketType ||
       order.quantity !== quantity ||
-      order.amountKobo !== amountKobo
+      order.amountKobo !== amountKobo ||
+      (order.ticketCategoryId && order.ticketCategoryId !== category.id)
     )) {
       return NextResponse.json({ error: 'This checkout request has already been used. Refresh to start a new one.' }, { status: 409 })
     }
 
     if (!order) {
-      const [created] = await db
-        .insert(jeanCarnivalTicketOrders)
-        .values({
-          reference,
-          fullName,
-          email,
-          phone: phone || null,
-          ticketType: storedTicketType,
-          quantity,
-          amountKobo,
-          currency: 'NGN',
-          status: 'pending',
-        })
-        .onConflictDoNothing({ target: jeanCarnivalTicketOrders.reference })
-        .returning()
+      const reservation = await db.execute(sql`
+        SELECT result, remaining, order_id
+        FROM reserve_jean_carnival_order(
+          ${reference},
+          ${fullName},
+          ${email},
+          ${phone},
+          ${category.id},
+          ${storedTicketType},
+          ${quantity},
+          ${amountKobo}
+        )
+      `)
+      const reservationResult = reservation.rows[0] as {
+        result: string
+        remaining: number
+        order_id: string | null
+      } | undefined
 
-      order = created ?? (await db
+      if (reservationResult?.result === 'sold_out' || reservationResult?.result === 'insufficient') {
+        const remaining = Number(reservationResult.remaining)
+        return NextResponse.json({
+          error: remaining > 0 ? `Only ${remaining} left.` : 'Sold out.',
+        }, { status: 409 })
+      }
+      if (!reservationResult || !['reserved', 'exists'].includes(reservationResult.result)) {
+        return NextResponse.json({ error: 'Checkout could not be reserved. Please try again.' }, { status: 503 })
+      }
+
+      ;[order] = await db
         .select()
         .from(jeanCarnivalTicketOrders)
         .where(eq(jeanCarnivalTicketOrders.reference, reference))
-        .limit(1))[0]
+        .limit(1)
     }
 
     if (!order) {
       return NextResponse.json({ error: 'Checkout could not be started. Please try again.' }, { status: 503 })
+    }
+    if (order.status === 'pending' && (!order.reservationExpiresAt || order.reservationExpiresAt.getTime() <= Date.now())) {
+      await db
+        .update(jeanCarnivalTicketOrders)
+        .set({ status: 'expired' })
+        .where(and(
+          eq(jeanCarnivalTicketOrders.reference, reference),
+          eq(jeanCarnivalTicketOrders.status, 'pending'),
+        ))
+      return NextResponse.json({ error: 'This ticket reservation expired. Start a new checkout.' }, { status: 409 })
+    }
+    if (order.status === 'paid_needs_refund') {
+      return NextResponse.json({ error: 'Your payment needs attention. Please contact support.' }, { status: 409 })
+    }
+    if (order.status !== 'pending' && order.status !== 'paid') {
+      return NextResponse.json({ error: 'This checkout is no longer available. Start a new checkout.' }, { status: 409 })
     }
     if (order.status === 'paid') {
       return NextResponse.json({ authorizationUrl: `${getSiteOrigin()}/checkout/confirmation?reference=${encodeURIComponent(reference)}` })

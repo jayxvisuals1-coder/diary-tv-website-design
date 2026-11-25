@@ -65,9 +65,9 @@ function normalizePhone(value: string) {
   ])]
 }
 
-function normalizeStatus(status: string): 'pending' | 'paid' | 'failed' | 'refunded' {
-  return ['pending', 'paid', 'failed', 'refunded'].includes(status)
-    ? status as 'pending' | 'paid' | 'failed' | 'refunded'
+function normalizeStatus(status: string): 'pending' | 'paid' | 'failed' | 'refunded' | 'expired' | 'paid_needs_refund' {
+  return ['pending', 'paid', 'failed', 'refunded', 'expired', 'paid_needs_refund'].includes(status)
+    ? status as 'pending' | 'paid' | 'failed' | 'refunded' | 'expired' | 'paid_needs_refund'
     : 'pending'
 }
 

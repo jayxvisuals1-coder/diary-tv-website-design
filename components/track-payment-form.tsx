@@ -6,7 +6,7 @@ import { IssuedTickets } from '@/components/issued-tickets'
 import { OrderReference } from '@/components/order-reference'
 import type { IssuedTicket } from '@/lib/ticket-qr'
 
-type PaymentStatus = 'pending' | 'paid' | 'failed' | 'refunded'
+type PaymentStatus = 'pending' | 'paid' | 'failed' | 'refunded' | 'expired' | 'paid_needs_refund'
 
 type PaymentOrder = {
   reference: string
@@ -119,6 +119,8 @@ export function TrackPaymentForm() {
         </dl>
         {result.order.status === 'paid' && result.order.tickets.length > 0 && <IssuedTickets tickets={result.order.tickets} showReminder={false} />}
         {result.order.status === 'paid' && result.order.tickets.length === 0 && <p className="ticket-generation-notice">Your payment is confirmed. Tickets are not available yet.</p>}
+        {result.order.status === 'paid_needs_refund' && <p className="ticket-generation-notice">We could not issue tickets for this payment. Please contact Diary TV support with your payment reference.</p>}
+        {result.order.status === 'expired' && <p className="ticket-generation-notice">This ticket reservation expired. If you completed payment, contact Diary TV support with your payment reference.</p>}
       </section>}
     </div>
   )

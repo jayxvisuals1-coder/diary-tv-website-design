@@ -72,7 +72,9 @@ export async function createIssuedTickets(orderId: string, reference: string, ti
   const option = ticketOptions.find((ticket) => ticket.id.replaceAll('-', '_') === ticketType)
   if (!option) return []
 
-  return Promise.all(Array.from({ length: quantity }, async (_, index) => {
+  const ticketCount = option.id === 'table' ? quantity * 4 : quantity
+
+  return Promise.all(Array.from({ length: ticketCount }, async (_, index) => {
     const number = index + 1
     const verificationUrl = new URL('/api/tickets/verify', getSiteOrigin())
     verificationUrl.searchParams.set('reference', reference)
@@ -81,9 +83,9 @@ export async function createIssuedTickets(orderId: string, reference: string, ti
 
     return {
       number,
-      total: quantity,
+      total: ticketCount,
       ticketType: option.label,
-      admission: option.id === 'table' ? '4 guests' : '1 guest',
+      admission: option.id === 'table' ? `Table guest ${(index % 4) + 1} of 4` : '1 guest',
       paymentReference: reference,
       qrCode: await QRCode.toDataURL(verificationUrl.toString(), {
         errorCorrectionLevel: 'H',

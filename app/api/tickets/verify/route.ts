@@ -67,10 +67,13 @@ export async function GET(request: Request) {
       ))
       .limit(1)
 
-    if (!order || ticketNumber > order.quantity) return invalidTicket()
+    if (!order) return invalidTicket()
 
-    const ticketType = ticketOptions.find((ticket) => ticket.id.replaceAll('-', '_') === order.ticketType)?.label ?? 'Ticket'
-    return NextResponse.json({ valid: true, event: 'Jean Carnival', ticketType, ticketNumber, quantity: order.quantity }, {
+    const option = ticketOptions.find((ticket) => ticket.id.replaceAll('-', '_') === order.ticketType)
+    const ticketCount = order.quantity * (option?.id === 'table' ? 4 : 1)
+    if (!option || ticketNumber > ticketCount) return invalidTicket()
+
+    return NextResponse.json({ valid: true, event: 'Jean Carnival', ticketType: option.label, ticketNumber, quantity: ticketCount }, {
       headers: { 'Cache-Control': 'no-store' },
     })
   } catch {

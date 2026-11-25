@@ -18,7 +18,7 @@ export async function GET(request: Request) {
   const url = new URL(request.url)
   const status = url.searchParams.get('status')
   const limit = Number(url.searchParams.get('limit') ?? 50)
-  if ((status && !['pending', 'paid', 'failed'].includes(status)) || !Number.isInteger(limit) || limit < 1 || limit > 100) {
+  if ((status && !['pending', 'paid', 'failed', 'expired', 'paid_needs_refund', 'refunded'].includes(status)) || !Number.isInteger(limit) || limit < 1 || limit > 100) {
     return NextResponse.json({ error: 'Invalid order filter.' }, { status: 400 })
   }
 

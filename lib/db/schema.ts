@@ -1,5 +1,6 @@
 import {
   bigint,
+  boolean,
   char,
   integer,
   pgTable,
@@ -33,6 +34,8 @@ export const jeanCarnivalTicketOrders = pgTable('jean_carnival_ticket_orders', {
   amountKobo: integer('amount_kobo').notNull(),
   currency: char('currency', { length: 3 }).notNull().default('NGN'),
   status: varchar('status', { length: 24 }).notNull().default('pending'),
+  ticketCategoryId: uuid('ticket_category_id'),
+  reservationExpiresAt: timestamp('reservation_expires_at', { withTimezone: true }),
   paystackTransactionId: bigint('paystack_transaction_id', { mode: 'number' }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   paidAt: timestamp('paid_at', { withTimezone: true }),
@@ -50,6 +53,7 @@ export const ticketCategories = pgTable('ticket_categories', {
   name: text('name').notNull(),
   quantityAvailable: integer('quantity_available').notNull(),
   quantitySold: integer('quantity_sold').notNull(),
+  available: boolean('available').notNull().default(true),
 })
 
 export const tickets = pgTable('tickets', {
