@@ -3,6 +3,7 @@ import { EventsExplorer } from '@/components/events-explorer'
 import { CTA } from '@/components/site'
 
 export const metadata = { title: 'Events | DIARY TV', description: 'Discover upcoming Diary TV events and experiences in Nigeria.' }
+export const revalidate = 60
 
 export default async function EventsPage() {
  const events = await getPublicEvents()

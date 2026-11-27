@@ -19,7 +19,7 @@ export type TicketCategory = {
   salesEnd: Date | null
 }
 
-export async function getAvailableTicketCategories(eventSlug: string): Promise<TicketCategory[]> {
+export async function getAvailableTicketCategories(eventId: string): Promise<TicketCategory[]> {
   return db
     .select({
       id: ticketCategories.id,
@@ -31,6 +31,6 @@ export async function getAvailableTicketCategories(eventSlug: string): Promise<T
     })
     .from(ticketCategories)
     .innerJoin(events, eq(events.id, ticketCategories.eventId))
-    .where(and(eq(events.slug, eventSlug), eq(ticketCategories.available, true)))
+    .where(and(eq(events.id, eventId), eq(ticketCategories.available, true)))
     .orderBy(asc(ticketCategories.sortOrder), asc(ticketCategories.name))
 }

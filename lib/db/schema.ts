@@ -43,8 +43,30 @@ export const jeanCarnivalTicketOrders = pgTable('jean_carnival_ticket_orders', {
 })
 
 export const events = pgTable('events', {
-  id: uuid('id').primaryKey(),
+  id: uuid('id').defaultRandom().primaryKey(),
+  title: text('title').notNull(),
+  subtitle: text('subtitle').notNull().default(''),
   slug: text('slug').notNull(),
+  description: text('description').notNull().default(''),
+  category: text('category').notNull().default(''),
+  venue: text('venue'),
+  doorsAt: timestamp('doors_at', { withTimezone: true }),
+  startsAt: timestamp('starts_at', { withTimezone: true }),
+  endsAt: timestamp('ends_at', { withTimezone: true }),
+  featured: boolean('featured').notNull().default(false),
+  coverMediaId: uuid('cover_media_id'),
+  status: text('status').notNull().default('draft'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  deletedAt: timestamp('deleted_at', { withTimezone: true }),
+})
+
+export const media = pgTable('media', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  url: text('url').notNull(),
+  alt: text('alt').notNull().default(''),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  uploadedBy: text('uploaded_by'),
 })
 
 export const ticketCategories = pgTable('ticket_categories', {

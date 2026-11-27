@@ -23,7 +23,7 @@ export function SectionHeading({ eyebrow, title, copy, href, linkLabel }: { eyeb
 }
 
 export function EventCard({ event }: { event: EventItem }) {
- return <article className="event-card"><Link href={`/events/${event.slug}`} className="event-image-wrap"><img src={event.image} alt={event.imageAlt} loading="lazy"/><span className="event-tag">{event.category}</span><span className="event-arrow"><ArrowDownRight size={20}/></span></Link><div className="event-card-body"><div className="event-meta"><span><CalendarDays size={14}/>{event.dateLabel}</span><span><MapPin size={14}/>{event.venue}</span></div><h3><Link href={`/events/${event.slug}`}>{event.title}</Link></h3><p>{event.description}</p><Link className="text-link" href={`/events/${event.slug}`}>View event <ArrowRight size={15}/></Link></div></article>
+ return <article className="event-card"><Link href={`/events/${event.slug}`} className="event-image-wrap">{event.image ? <img src={event.image} alt={event.imageAlt} loading="lazy"/> : <span className="event-image-placeholder" aria-label="No event cover image available">DIARY TV</span>}<span className="event-tag">{event.category}</span><span className="event-arrow"><ArrowDownRight size={20}/></span></Link><div className="event-card-body"><div className="event-meta"><span><CalendarDays size={14}/>{event.dateLabel}</span><span><MapPin size={14}/>{event.venue || 'Venue to be announced'}</span></div><h3><Link href={`/events/${event.slug}`}>{event.title}</Link></h3>{event.subtitle && <p className="event-subtitle">{event.subtitle}</p>}<p>{event.description}</p><Link className="text-link" href={`/events/${event.slug}`}>View event <ArrowRight size={15}/></Link></div></article>
 }
 
 export function CTA({ dark = false }: { dark?: boolean }) {

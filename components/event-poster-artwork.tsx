@@ -7,14 +7,12 @@ const formatNaira = (amount: number) => new Intl.NumberFormat('en-NG', {
   maximumFractionDigits: 2,
 }).format(amount)
 
-export function EventPosterArtwork({ categories }: { categories: TicketCategory[] }) {
+export function EventPosterArtwork({ categories, image, imageAlt }: { categories: TicketCategory[]; image: string | null; imageAlt: string }) {
   return (
     <div className="event-poster-artwork">
-      <img
-        className="event-poster"
-        src="/jean-carnival-hero.jpg"
-        alt="Jean Carnival event artwork featuring a model in denim with the event title."
-      />
+      {image
+        ? <img className="event-poster" src={image} alt={imageAlt} />
+        : <div className="event-poster-placeholder" role="img" aria-label="No event cover image available"><span>DIARY TV</span><span>EVENT COVER</span></div>}
       <div className="event-poster-ticket-overlay" role="group" aria-label="Available ticket options">
         <span className="event-poster-ticket-heading">Ticket options</span>
         <div className="event-poster-ticket-list">
