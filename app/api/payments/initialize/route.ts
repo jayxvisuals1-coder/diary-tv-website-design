@@ -71,8 +71,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Secure checkout is temporarily unavailable.' }, { status: 503 })
   }
 
+  let step = 'parse-json'
   try {
     const body: unknown = await request.json()
+    step = 'validate-input'
     if (!body || typeof body !== 'object') {
       return NextResponse.json({ error: 'Please check your details and try again.' }, { status: 400 })
     }
@@ -101,6 +103,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Refresh the checkout and try again.' }, { status: 400 })
     }
 
+    step = 'category-lookup'
     const [category] = await db
       .select({
         id: ticketCategories.id,
@@ -147,6 +150,7 @@ export async function POST(request: Request) {
 
     const reference = `JC-${idempotencyKey.replaceAll('-', '')}`
 
+    step = 'existing-order-lookup'
     let [order] = await db
       .select()
       .from(jeanCarnivalTicketOrders)
@@ -165,6 +169,7 @@ export async function POST(request: Request) {
     }
 
     if (!order) {
+      step = 'reserve'
       const reservation = await db.execute(sql`
         SELECT result, remaining, order_id
         FROM reserve_jean_carnival_order(
@@ -194,6 +199,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'Checkout could not be reserved. Please try again.' }, { status: 503 })
       }
 
+      step = 'order-lookup'
       ;[order] = await db
         .select()
         .from(jeanCarnivalTicketOrders)
@@ -205,6 +211,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Checkout could not be started. Please try again.' }, { status: 503 })
     }
     if (order.status === 'pending' && (!order.reservationExpiresAt || order.reservationExpiresAt.getTime() <= Date.now())) {
+      step = 'expiry-update'
       await db
         .update(jeanCarnivalTicketOrders)
         .set({ status: 'expired' })
@@ -227,6 +234,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ authorizationUrl: order.authorizationUrl })
     }
 
+    step = 'paystack-fetch'
     const callbackUrl = new URL('/api/paystack/callback', getSiteOrigin()).toString()
     const response = await fetch('https://api.paystack.co/transaction/initialize', {
       method: 'POST',
@@ -267,13 +275,30 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Paystack returned an invalid checkout link.' }, { status: 502 })
     }
 
+    step = 'save-url'
     await db
       .update(jeanCarnivalTicketOrders)
       .set({ authorizationUrl: authorizationUrl.toString() })
       .where(eq(jeanCarnivalTicketOrders.reference, reference))
 
     return NextResponse.json({ authorizationUrl: authorizationUrl.toString() })
-  } catch {
+  } catch (error) {
+    const redactSensitiveValues = (value: string | undefined) => {
+      if (!value) return value
+      return [secret, process.env.DATABASE_URL]
+        .filter((sensitiveValue): sensitiveValue is string => Boolean(sensitiveValue))
+        .reduce((redacted, sensitiveValue) => redacted.split(sensitiveValue).join('[REDACTED]'), value)
+    }
+    const errorName = error instanceof Error ? error.name : typeof error
+    const message = error instanceof Error ? error.message : String(error)
+    const stack = error instanceof Error ? error.stack : undefined
+
+    console.error('Checkout initialization failed', {
+      step,
+      errorName: redactSensitiveValues(errorName),
+      message: redactSensitiveValues(message),
+      stack: redactSensitiveValues(stack),
+    })
     return NextResponse.json({ error: 'Checkout could not be started right now. Please try again.' }, { status: 503 })
   }
 }
