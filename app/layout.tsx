@@ -1,6 +1,7 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { Footer, Header } from '@/components/site'
+import { getPublicSiteImages } from '@/lib/api'
 import './globals.css'
 
 export const metadata: Metadata = {
@@ -23,21 +24,25 @@ export const metadata: Metadata = {
   },
 }
 
+export const revalidate = 60
+
 export const viewport: Viewport = {
   colorScheme: 'light',
   themeColor: '#160e0b',
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
 }>) {
+  const siteImages = await getPublicSiteImages()
+
   return (
     <html lang="en">
       <body className="antialiased">
         <a className="skip-link" href="#main-content">Skip to content</a>
-        <Header />
+        <Header logo={siteImages['global.logo']} />
         {children}
         <Footer />
         {process.env.NODE_ENV === 'production' && <Analytics />}

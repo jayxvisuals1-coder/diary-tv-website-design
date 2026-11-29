@@ -1,6 +1,7 @@
+import { unstable_cache } from 'next/cache'
 import { asc, eq, and, isNull } from 'drizzle-orm'
 import { db } from './db'
-import { events, media } from './db/schema'
+import { events, media, siteImages } from './db/schema'
 import { advertisingPackages, featuredStories, type AdGroup, type EventItem } from './content'
 
 /** Public API boundary for the separately deployed DIARY TV admin system. */
@@ -14,6 +15,44 @@ async function requestAdmin<T>(path: string): Promise<T | null> {
     return (await response.json()) as T
   } catch {
     return null
+  }
+}
+
+export type PublicSiteImage = {
+  url: string | null
+  alt: string
+  caption: string
+}
+
+const readPublicSiteImages = unstable_cache(
+  async (): Promise<Record<string, PublicSiteImage>> => {
+    const rows = await db
+      .select({
+        key: siteImages.key,
+        url: media.url,
+        alt: siteImages.alt,
+        mediaAlt: media.alt,
+        caption: siteImages.caption,
+      })
+      .from(siteImages)
+      .leftJoin(media, eq(siteImages.mediaId, media.id))
+      .orderBy(asc(siteImages.sortOrder), asc(siteImages.key))
+
+    return Object.fromEntries(rows.map((row) => [row.key, {
+      url: row.url,
+      alt: row.alt || row.mediaAlt || '',
+      caption: row.caption,
+    }]))
+  },
+  ['public-site-images'],
+  { revalidate: 60 },
+)
+
+export async function getPublicSiteImages(): Promise<Record<string, PublicSiteImage>> {
+  try {
+    return await readPublicSiteImages()
+  } catch {
+    return {}
   }
 }
 

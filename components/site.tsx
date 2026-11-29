@@ -4,14 +4,15 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { ArrowDownRight, ArrowRight, Menu, X, CalendarDays, MapPin } from 'lucide-react'
 import type { EventItem } from '@/lib/content'
+import type { PublicSiteImage } from '@/lib/api'
 
 const links = [
   { href: '/', label: 'Home' }, { href: '/about', label: 'About' }, { href: '/events', label: 'Events' }, { href: '/advertise', label: 'Advertise' }, { href: '/contact', label: 'Contact' },
 ]
 
-export function Header() {
+export function Header({ logo }: { logo?: PublicSiteImage }) {
   const [open, setOpen] = useState(false)
-  return <header className="site-header"><div className="site-utility"><span>STORIES · ENTERTAINMENT · EVENTS</span><a href="https://www.instagram.com/fulafiadiary/" target="_blank" rel="noreferrer">@fulafiadiary <ArrowRight size={13}/></a></div><div className="site-header-main"><Link className="wordmark" href="/" aria-label="Diary TV home"><img className="wordmark-logo" src="/diary-tv-logo-source.png" alt="Diary TV — Where Campus Life Goes Live" /></Link><nav className={open ? 'nav-links nav-open' : 'nav-links'} aria-label="Main navigation">{links.map((link) => <Link key={link.href} href={link.href} onClick={() => setOpen(false)}>{link.label}</Link>)}<a className="nav-mobile-cta" href="https://wa.me/2349063433516" target="_blank" rel="noreferrer">Chat on WhatsApp <ArrowRight size={15}/></a></nav><a className="header-cta" href="https://wa.me/2349063433516" target="_blank" rel="noreferrer">Chat on WhatsApp <ArrowRight size={15}/></a><button className="menu-toggle" aria-label={open ? 'Close navigation' : 'Open navigation'} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? <X/> : <Menu/>}</button></div></header>
+  return <header className="site-header"><div className="site-utility"><span>STORIES · ENTERTAINMENT · EVENTS</span><a href="https://www.instagram.com/fulafiadiary/" target="_blank" rel="noreferrer">@fulafiadiary <ArrowRight size={13}/></a></div><div className="site-header-main"><Link className="wordmark" href="/" aria-label="Diary TV home">{logo?.url ? <img className="wordmark-logo" src={logo.url} alt={logo.alt || 'Diary TV'} /> : <span className="wordmark-logo-placeholder" role="img" aria-label="Site logo image not configured" />}</Link><nav className={open ? 'nav-links nav-open' : 'nav-links'} aria-label="Main navigation">{links.map((link) => <Link key={link.href} href={link.href} onClick={() => setOpen(false)}>{link.label}</Link>)}<a className="nav-mobile-cta" href="https://wa.me/2349063433516" target="_blank" rel="noreferrer">Chat on WhatsApp <ArrowRight size={15}/></a></nav><a className="header-cta" href="https://wa.me/2349063433516" target="_blank" rel="noreferrer">Chat on WhatsApp <ArrowRight size={15}/></a><button className="menu-toggle" aria-label={open ? 'Close navigation' : 'Open navigation'} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? <X/> : <Menu/>}</button></div></header>
 }
 
 export function Footer() {

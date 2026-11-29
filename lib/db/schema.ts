@@ -112,3 +112,13 @@ export const siteContent = pgTable('site_content', {
   label: text('label').notNull(),
   page: text('page').notNull(),
 })
+
+export const siteImages = pgTable('site_images', {
+  key: text('key').primaryKey(),
+  label: text('label').notNull(),
+  page: text('page').notNull(),
+  mediaId: uuid('media_id'),
+  alt: text('alt').notNull().default(''),
+  caption: text('caption').notNull().default(''),
+  sortOrder: integer('sort_order').notNull().default(0),
+})
