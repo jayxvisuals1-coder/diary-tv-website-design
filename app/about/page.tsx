@@ -2,8 +2,9 @@ import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
 import { CTA } from '@/components/site'
 import { getAboutContent } from '@/lib/site-content'
+import { createPageMetadata } from '@/lib/metadata'
 
-export const metadata = { title: 'About | DIARY TV', description: 'Learn about DIARY TV, a campus WhatsApp TV sharing student stories, news, entertainment and events in Lafia.' }
+export const metadata = createPageMetadata({ title: 'About DIARY TV', description: 'Learn about DIARY TV, a campus WhatsApp TV sharing student stories, news, entertainment and events in Lafia.', path: '/about' })
 
 export default async function AboutPage() {
  const content = await getAboutContent()

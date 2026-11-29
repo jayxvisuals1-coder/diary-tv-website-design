@@ -3,6 +3,9 @@ import { ArrowDown, ArrowRight, ArrowUpRight, Camera } from 'lucide-react'
 import { CTA, EventCard, SectionHeading } from '@/components/site'
 import { getPublicEvents } from '@/lib/api'
 import { whatsappCommunityUrl } from '@/lib/content'
+import { createPageMetadata } from '@/lib/metadata'
+
+export const metadata = createPageMetadata({ title: 'DIARY TV — Campus WhatsApp TV for Lafia', description: 'Student stories, campus news, entertainment and events from Lafia, Nigeria.', path: '/' })
 
 export const revalidate = 60
 

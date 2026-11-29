@@ -4,28 +4,20 @@ import { Footer, Header } from '@/components/site'
 import './globals.css'
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://diarytv.ng'),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://diarytv.ng'),
   title: { default: 'DIARY TV — Campus WhatsApp TV for Lafia', template: '%s | DIARY TV' },
   description: 'DIARY TV is a campus WhatsApp TV sharing student stories, campus news, entertainment and events in Lafia, Nigeria.',
   applicationName: 'DIARY TV',
-  openGraph: { type: 'website', locale: 'en_NG', siteName: 'DIARY TV', title: 'DIARY TV — Campus WhatsApp TV for Lafia', description: 'Student stories, campus news, entertainment and events from Lafia, Nigeria.' },
-  twitter: { card: 'summary_large_image', title: 'DIARY TV — Campus WhatsApp TV for Lafia', description: 'Student stories, campus news, entertainment and events from Lafia, Nigeria.' },
+  openGraph: { type: 'website', locale: 'en_NG', siteName: 'DIARY TV', title: 'DIARY TV — Campus WhatsApp TV for Lafia', description: 'Student stories, campus news, entertainment and events from Lafia, Nigeria.', images: ['/diary-tv-logo-source.png'] },
+  twitter: { card: 'summary_large_image', title: 'DIARY TV — Campus WhatsApp TV for Lafia', description: 'Student stories, campus news, entertainment and events from Lafia, Nigeria.', images: ['/diary-tv-logo-source.png'] },
   generator: 'Next.js',
   icons: {
     icon: [
-      {
-        url: '/icon-light-32x32.png',
-        media: '(prefers-color-scheme: light)',
-      },
-      {
-        url: '/icon-dark-32x32.png',
-        media: '(prefers-color-scheme: dark)',
-      },
-      {
-        url: '/icon.svg',
-        type: 'image/svg+xml',
-      },
+      { url: '/icon.svg', type: 'image/svg+xml' },
+      { url: '/icon-light-32x32.png', media: '(prefers-color-scheme: light)' },
+      { url: '/icon-dark-32x32.png', media: '(prefers-color-scheme: dark)' },
     ],
+    shortcut: '/icon-light-32x32.png',
     apple: '/apple-icon.png',
   },
 }

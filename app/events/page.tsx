@@ -1,8 +1,9 @@
 import { getPublicEvents } from '@/lib/api'
 import { EventsExplorer } from '@/components/events-explorer'
 import { CTA } from '@/components/site'
+import { createPageMetadata } from '@/lib/metadata'
 
-export const metadata = { title: 'Events | DIARY TV', description: 'Discover upcoming Diary TV events and experiences in Nigeria.' }
+export const metadata = createPageMetadata({ title: 'Events', description: 'Discover upcoming Diary TV events and experiences in Nigeria.', path: '/events' })
 export const revalidate = 60
 
 export default async function EventsPage() {

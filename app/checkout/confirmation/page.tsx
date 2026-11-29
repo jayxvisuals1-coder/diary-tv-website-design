@@ -7,7 +7,12 @@ import { db } from '@/lib/db'
 import { jeanCarnivalTicketOrders } from '@/lib/db/schema'
 import { createIssuedTickets, type IssuedTicket } from '@/lib/ticket-qr'
 import { normalizeTicketPaymentReference, verifyPaystackTransaction } from '@/lib/paystack'
+import { createPageMetadata } from '@/lib/metadata'
 
+export const metadata = {
+  ...createPageMetadata({ title: 'Ticket payment confirmation', description: 'View your DIARY TV ticket payment status and access issued event tickets.', path: '/checkout/confirmation' }),
+  robots: { index: false, follow: false },
+}
 export const dynamic = 'force-dynamic'
 
 type ConfirmationStatus = 'success' | 'failed' | 'pending' | 'refunded' | 'expired' | 'paid_needs_refund'

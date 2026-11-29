@@ -2,11 +2,13 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { ArrowLeft, ShieldCheck } from 'lucide-react'
 import { TrackPaymentForm } from '@/components/track-payment-form'
+import { createPageMetadata } from '@/lib/metadata'
 
-export const metadata: Metadata = {
+export const metadata: Metadata = createPageMetadata({
   title: 'Track my payment',
   description: 'Check a DIARY TV ticket payment with your checkout phone number and ORDER NO., or with your full payment reference.',
-}
+  path: '/track',
+})
 
 export default function TrackPaymentPage() {
   return (

@@ -8,6 +8,7 @@ import { EventReviews } from '@/components/event-reviews'
 import { EventPosterArtwork } from '@/components/event-poster-artwork'
 import { TicketCheckout } from '@/components/ticket-checkout'
 import { getAvailableTicketCategories } from '@/lib/ticketing'
+import { createPageMetadata } from '@/lib/metadata'
 
 export const revalidate = 60
 
@@ -22,11 +23,13 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params
   const event = await getPublicEvent(slug)
-  return {
-    title: event ? `${event.title} | DIARY TV` : 'Event | DIARY TV',
-    description: event?.description,
-    openGraph: event?.image ? { images: [{ url: event.image, alt: event.imageAlt }] } : undefined,
-  }
+  if (!event) return createPageMetadata({ title: 'Event', description: 'Explore events and experiences from DIARY TV in Lafia, Nigeria.', path: `/events/${slug}` })
+  return createPageMetadata({
+    title: event.title,
+    description: event.description,
+    path: `/events/${event.slug}`,
+    image: event.image,
+  })
 }
 
 export default async function EventDetailPage({ params }: { params: Promise<{ slug: string }> }) {
