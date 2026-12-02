@@ -19,6 +19,8 @@ type PaystackVerifyResponse = {
     reference?: string
     amount?: number | string
     currency?: string
+        requested_amount?: number | string | null
+    fees?: number | string | null
   }
 }
 
@@ -82,7 +84,15 @@ export async function verifyPaystackTransaction(reference: string): Promise<Paym
     const payment = result.data
     if (!result.status || !payment || payment.reference !== reference) return 'pending'
 
-    const amountMatches = Number(payment.amount) === order.amountKobo
+       const paidKobo = Number(payment.amount)
+    const requestedKobo = payment.requested_amount == null ? NaN : Number(payment.requested_amount)
+    const feesKobo = Number(payment.fees ?? 0)
+    const amountMatches =
+      Number.isFinite(paidKobo) &&
+      paidKobo >= order.amountKobo &&
+      (requestedKobo === order.amountKobo ||
+        paidKobo === order.amountKobo ||
+        (Number.isFinite(feesKobo) && paidKobo - order.amountKobo <= feesKobo))
     const currencyMatches = payment.currency === order.currency
     if (payment.status === 'success' && amountMatches && currencyMatches) {
       const transactionId = Number(payment.id)
