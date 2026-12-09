@@ -1,13 +1,13 @@
 'use client'
 
 import { FormEvent, useRef, useState } from 'react'
-import { ArrowRight, LoaderCircle } from 'lucide-react'
+import { ArrowRight, LoaderCircle, LockKeyhole } from 'lucide-react'
 import type { TicketCategory } from '@/lib/ticketing'
 
 const formatNaira = (amount: number) =>
   new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(amount)
 
-export function TicketCheckout({ categories }: { categories: TicketCategory[] }) {
+export function TicketCheckout({ categories, showProcessingFeeNote = false }: { categories: TicketCategory[]; showProcessingFeeNote?: boolean }) {
   const [ticketCategoryId, setTicketCategoryId] = useState(categories[0]?.id ?? '')
   const [quantity, setQuantity] = useState(1)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -103,6 +103,7 @@ export function TicketCheckout({ categories }: { categories: TicketCategory[] })
         <strong>{selectedCategory ? formatNaira((selectedCategory.priceKobo * quantity) / 100) : '—'}</strong>
       </div>
       {message && <p className="checkout-message" role="alert">{message}</p>}
+      {showProcessingFeeNote && <p className="checkout-note" style={{ fontSize: '14px' }}><LockKeyhole size={14} aria-hidden="true" style={{ display: 'inline', verticalAlign: 'middle', marginRight: '4px' }} />Secure payment via Paystack. A small processing fee (about ₦150 on a ₦3,000 ticket) is added at checkout.</p>}
       <button className="button button-accent checkout-submit" type="submit" disabled={isSubmitting || !selectedCategory}>
         {isSubmitting ? <><LoaderCircle size={16} className="checkout-spinner" aria-hidden="true" /> Redirecting to Paystack</> : <>Continue to secure checkout <ArrowRight size={16} aria-hidden="true" /></>}
       </button>
