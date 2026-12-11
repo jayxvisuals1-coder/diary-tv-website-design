@@ -144,20 +144,17 @@ export async function verifyPaystackTransaction(reference: string): Promise<Paym
             return 'paid_needs_refund' as const
           }
 
-          if (
-            currentOrder.status !== 'pending' ||
-            !category ||
-            currentOrder.ticketCategoryId !== category.id ||
-            !currentOrder.reservationExpiresAt ||
-            currentOrder.reservationExpiresAt.getTime() <= Date.now()
-          ) {
+          if (currentOrder.status !== 'pending') {
+            return currentOrder.status === 'expired' ? 'expired' : 'pending'
+          }
+          if (!category || currentOrder.ticketCategoryId !== category.id || !category.available) {
             return markNeedsRefund()
           }
 
           const isTableOrder = category.name.toLowerCase() === 'table reservation'
           const ticketCount = currentOrder.quantity * (isTableOrder ? 4 : 1)
-          if (!Number.isInteger(ticketCount) || ticketCount < 1 || !category.available) {
-            return markNeedsRefund()
+          if (!Number.isInteger(ticketCount) || ticketCount < 1) {
+            return 'pending'
           }
 
           const [activeReservations] = await tx
@@ -168,10 +165,11 @@ export async function verifyPaystackTransaction(reference: string): Promise<Paym
             .where(and(
               eq(jeanCarnivalTicketOrders.ticketCategoryId, category.id),
               eq(jeanCarnivalTicketOrders.status, 'pending'),
+              ne(jeanCarnivalTicketOrders.id, currentOrder.id),
               sql`${jeanCarnivalTicketOrders.reservationExpiresAt} > now()`,
             ))
 
-          if (category.quantitySold + Number(activeReservations?.quantity ?? 0) > category.quantityAvailable) {
+          if (category.quantitySold + Number(activeReservations?.quantity ?? 0) + currentOrder.quantity > category.quantityAvailable) {
             return markNeedsRefund()
           }
 
@@ -225,29 +223,7 @@ export async function verifyPaystackTransaction(reference: string): Promise<Paym
           return 'success'
         })
       } catch {
-        const [marked] = await db
-          .update(jeanCarnivalTicketOrders)
-          .set({ status: 'paid_needs_refund', paidAt: new Date(), ...transactionFields })
-          .where(and(
-            eq(jeanCarnivalTicketOrders.reference, reference),
-            ne(jeanCarnivalTicketOrders.status, 'paid'),
-            ne(jeanCarnivalTicketOrders.status, 'refunded'),
-          ))
-          .returning({ status: jeanCarnivalTicketOrders.status })
-
-        if (marked) return 'paid_needs_refund'
-        const [currentOrder] = await db
-          .select({ status: jeanCarnivalTicketOrders.status })
-          .from(jeanCarnivalTicketOrders)
-          .where(eq(jeanCarnivalTicketOrders.reference, reference))
-          .limit(1)
-        return currentOrder?.status === 'paid'
-          ? 'success'
-          : currentOrder?.status === 'refunded'
-            ? 'refunded'
-            : currentOrder?.status === 'paid_needs_refund'
-              ? 'paid_needs_refund'
-              : 'pending'
+        return 'pending'
       }
     }
 
