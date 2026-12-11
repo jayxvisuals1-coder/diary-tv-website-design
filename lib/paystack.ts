@@ -145,11 +145,9 @@ export async function verifyPaystackTransaction(reference: string): Promise<Paym
           }
 
           if (
-            currentOrder.status !== 'pending' ||
+            (currentOrder.status !== 'pending' && currentOrder.status !== 'expired') ||
             !category ||
-            currentOrder.ticketCategoryId !== category.id ||
-            !currentOrder.reservationExpiresAt ||
-            currentOrder.reservationExpiresAt.getTime() <= Date.now()
+            currentOrder.ticketCategoryId !== category.id
           ) {
             return markNeedsRefund()
           }
